@@ -1,0 +1,63 @@
+# Java / Gradle
+.gradle/
+**/build/
+out/
+*.class
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Node.js / Next.js
+node_modules/
+.next/
+coverage/
+dist/
+*.tsbuildinfo
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs / temporary
+*.log
+*.tmp
+.cache/
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.jks
+.aws/
+credentials
+secrets/
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# Commit .terraform.lock.hcl once providers are selected.
+
+# Local artifacts
+*.db
+*.sqlite
