@@ -1,4 +1,7 @@
-package com.nexaluvia.core.client.search;
+package com.nexaluvia.batch.client.search;
+
+import com.nexaluvia.core.client.search.SearchHttpTransport;
+import com.nexaluvia.core.client.search.SearchIndexException;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;

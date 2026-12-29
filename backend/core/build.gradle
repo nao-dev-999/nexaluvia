@@ -43,11 +43,6 @@ dependencies {
     implementation 'org.slf4j:slf4j-api'
     implementation 'commons-codec:commons-codec'
     implementation 'tools.jackson.core:jackson-databind'
-    implementation 'org.springframework:spring-web'
-    implementation 'org.apache.httpcomponents.client5:httpclient5'
-    implementation platform('software.amazon.awssdk:bom:2.61.8')
-    implementation 'software.amazon.awssdk:auth'
-    implementation 'software.amazon.awssdk:http-auth-aws'
     testImplementation 'ch.qos.logback:logback-classic'
     testImplementation 'org.mockito:mockito-core'
     migrationImplementation 'org.flywaydb:flyway-core'

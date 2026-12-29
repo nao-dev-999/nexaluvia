@@ -4,5 +4,10 @@ plugins {
 
 dependencies {
     implementation project(':core')
+    implementation 'org.springframework:spring-web'
+    implementation 'org.apache.httpcomponents.client5:httpclient5'
+    implementation platform('software.amazon.awssdk:bom:2.61.8')
+    implementation 'software.amazon.awssdk:auth'
+    implementation 'software.amazon.awssdk:http-auth-aws'
     implementation 'org.springframework.boot:spring-boot-starter-batch'
 }
