@@ -62,7 +62,7 @@ class ApiSecurityConfigTest {
     @Test
     void memberRouteRequiresExistingAuthenticatedSession() throws Exception {
         var result = mvc.perform(get("/v1/members/me")).andReturn();
-        assertError(result, 401, "E-0002");
+        assertError(result, 401, "E0002");
         assertNull(result.getRequest().getSession(false));
         assertEquals(200, mvc.perform(get("/v1/members/me").session(session("ROLE_MEMBER")))
                 .andReturn().getResponse().getStatus());
@@ -71,9 +71,9 @@ class ApiSecurityConfigTest {
     @Test
     void adminUrlRejectsMemberAndMemberUrlRejectsAdmin() throws Exception {
         assertError(mvc.perform(get("/v1/admin/products").session(session("ROLE_MEMBER")))
-                .andReturn(), 403, "E-0003");
+                .andReturn(), 403, "E0003");
         assertError(mvc.perform(get("/v1/members/me").session(session("ROLE_PRODUCT_MANAGER")))
-                .andReturn(), 403, "E-0003");
+                .andReturn(), 403, "E0003");
     }
 
     @Test
@@ -81,7 +81,7 @@ class ApiSecurityConfigTest {
         assertEquals(200, mvc.perform(get("/v1/admin/products").session(session("ROLE_PRODUCT_MANAGER")))
                 .andReturn().getResponse().getStatus());
         assertError(mvc.perform(get("/v1/admin/products").session(session("ROLE_SUPPORT")))
-                .andReturn(), 403, "E-0003");
+                .andReturn(), 403, "E0003");
     }
 
     @Test
@@ -90,32 +90,32 @@ class ApiSecurityConfigTest {
                 .andReturn().getResponse().getStatus());
         assertEquals(200, mvc.perform(post("/v1/auth/logout").session(session("ROLE_SYSTEM_ADMIN")))
                 .andReturn().getResponse().getStatus());
-        assertError(mvc.perform(post("/v1/auth/logout")).andReturn(), 401, "E-0002");
+        assertError(mvc.perform(post("/v1/auth/logout")).andReturn(), 401, "E0002");
     }
 
     @Test
     void unknownPathIs404BeforeAuthentication() throws Exception {
-        assertError(mvc.perform(get("/v1/admin/unknown")).andReturn(), 404, "E-0004");
+        assertError(mvc.perform(get("/v1/admin/unknown")).andReturn(), 404, "E0004");
         assertError(mvc.perform(get("/v1/admin/unknown").session(session("ROLE_MEMBER")))
-                .andReturn(), 404, "E-0004");
+                .andReturn(), 404, "E0004");
     }
 
     @Test
     void wrongHttpMethodDoesNotBecomeAnAuthorizedRoute() throws Exception {
-        assertError(mvc.perform(post("/v1/admin/products")).andReturn(), 404, "E-0004");
+        assertError(mvc.perform(post("/v1/admin/products")).andReturn(), 404, "E0004");
     }
 
     @Test
     void webhookDoesNotUseMemberOrAdminSessionAndIsClosedUntilSignatureVerification() throws Exception {
-        assertError(mvc.perform(post("/v1/webhooks/payment")).andReturn(), 401, "E-0002");
+        assertError(mvc.perform(post("/v1/webhooks/payment")).andReturn(), 401, "E0002");
         assertError(mvc.perform(post("/v1/webhooks/payment").session(session("ROLE_SYSTEM_ADMIN")))
-                .andReturn(), 401, "E-0002");
-        assertError(mvc.perform(post("/v1/webhooks/unknown")).andReturn(), 404, "E-0004");
+                .andReturn(), 401, "E0002");
+        assertError(mvc.perform(post("/v1/webhooks/unknown")).andReturn(), 404, "E0004");
     }
 
     @Test
     void knownButNotImplementedPublicRouteUsesCommon404() throws Exception {
-        assertError(mvc.perform(get("/v1/products")).andReturn(), 404, "E-0004");
+        assertError(mvc.perform(get("/v1/products")).andReturn(), 404, "E0004");
     }
 
     private MockHttpSession session(String authority) {

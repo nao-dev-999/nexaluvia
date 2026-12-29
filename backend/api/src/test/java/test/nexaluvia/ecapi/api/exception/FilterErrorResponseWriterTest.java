@@ -27,7 +27,7 @@ class FilterErrorResponseWriterTest {
         assertEquals(401, response.getStatus());
         assertEquals(trace, response.getHeader(RequestTracingFilter.HEADER));
         assertEquals("no-store", response.getHeader("Cache-Control"));
-        assertTrue(response.getContentAsString().contains("\"code\":\"E-0002\""));
+        assertTrue(response.getContentAsString().contains("\"code\":\"E0002\""));
         assertTrue(response.getContentAsString().contains("\"fields\":[]"));
         assertFalse(response.getContentAsString().contains("test-secret"));
     }
@@ -41,6 +41,6 @@ class FilterErrorResponseWriterTest {
 
         assertEquals(403, response.getStatus());
         assertTrue(response.getHeader(RequestTracingFilter.HEADER).matches("[a-z0-9]{32}"));
-        assertTrue(response.getContentAsString().contains("\"code\":\"E-0003\""));
+        assertTrue(response.getContentAsString().contains("\"code\":\"E0003\""));
     }
 }
