@@ -64,3 +64,17 @@ CI は毎回使い捨てのローカルDBを起動し、Flyway の検証、外�
 通常の単体テストと、使い捨て PostgreSQL 上の JPA スキーマ照合・取得テストを CI で実行する。
 
 この段階では API 接続や公開は行わない。認証された管理者の判定、顧客向け5分キャッシュ、読み取り・書き込み用の接続先の切り替え、共通フィルター、監査情報の自動設定の有効化は後続で実装する。
+
+## 共通DB・外部連携ログ
+
+JPA用のDataSourceを `SqlLoggingDataSource` で包み、Spring DataのRepositoryFactoryに
+`RepositorySqlContext` を登録する。現在はカテゴリ取得のPostgreSQL検証でこの構成を使用する。
+通常の実行・取得・更新ではJDBC実行ごとにJSONログを出し、SQL文とパラメータは出さない。
+SELECTの件数はResultSetで実際に読み取った行数であり、途中で閉じた場合は読み取った分のみ。
+SQL実行時間はJDBCのexecute開始から復帰まで。カーソルの後続取得時間は別途考慮が必要。
+JDBCバッチは実行単位の集計であり、個別SQL単位のログ・複数結果・明示的な想定済み制約違反の分類は後続対応。
+Repositoryの外で実行されたSQLにはsqlIdを付けない。実行時のデータソース構成はAPI接続時に組み込む。
+
+外部Clientは1試行につき `ExternalCallLog.execute` を利用する。決済の与信・取消・返金のみstart/endを出す。
+リトライの判断はClientの責務。ログには許可された外部コードと検証済みの取引IDだけを渡し、
+通信内容、例外のメッセージ、認証情報は渡さない。外部Client自体は未実装であり、実通信は行わない。
