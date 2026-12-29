@@ -7,7 +7,7 @@ package-lock.json を使用する。管理画面や個別業務画面の構築�
 ## 起動と検証
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run typecheck
 npm run build
 npm test

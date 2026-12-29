@@ -18,8 +18,15 @@ h1{font-size:1.5rem;margin:0 0 1rem}p{line-height:1.8;margin:0 0 .75rem}p:last-c
 /** Only GET document navigations are automatically retried; never replay a mutation. */
 export function createNotice(method: string, accept: string | null): Response {
   const document = method === "GET" && (accept ?? "").includes("text/html");
-  return new Response(method === "HEAD" ? null : document ? html
-      : JSON.stringify({ message: "ただいま混雑しています", retryAfterSeconds: RETRY_SECONDS }), {
+  let body: string | null;
+  if (method === "HEAD") {
+    body = null;
+  } else if (document) {
+    body = html;
+  } else {
+    body = JSON.stringify({ message: "ただいま混雑しています", retryAfterSeconds: RETRY_SECONDS });
+  }
+  return new Response(body, {
     status: 503,
     headers: {
       "Content-Type": document ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
