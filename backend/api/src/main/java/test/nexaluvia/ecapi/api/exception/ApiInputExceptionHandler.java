@@ -9,6 +9,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -27,18 +31,27 @@ public class ApiInputExceptionHandler {
         List<FieldViolation> fields = code != null && name != null && name.length() <= 100
                 ? List.of(new FieldViolation(name, code))
                 : List.of();
-        return invalidRequest(request, fields);
+        return response(request, ApiErrorCode.INVALID_REQUEST, fields);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleMalformedBody(HttpServletRequest request) {
-        return invalidRequest(request, List.of());
+        return response(request, ApiErrorCode.INVALID_REQUEST, List.of());
     }
 
-    private ResponseEntity<ApiErrorResponse> invalidRequest(
-            HttpServletRequest request, List<FieldViolation> fields) {
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class, HttpRequestMethodNotSupportedException.class})
+    public ResponseEntity<ApiErrorResponse> handleNotFound(HttpServletRequest request) {
+        return response(request, ApiErrorCode.NOT_FOUND, List.of());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(HttpServletRequest request) {
+        return response(request, ApiErrorCode.FORBIDDEN, List.of());
+    }
+
+    private ResponseEntity<ApiErrorResponse> response(
+            HttpServletRequest request, ApiErrorCode code, List<FieldViolation> fields) {
         String traceId = RequestTracingFilter.resolveTraceId(request);
-        ApiErrorCode code = ApiErrorCode.INVALID_REQUEST;
         return ResponseEntity.status(code.status())
                 .contentType(MediaType.parseMediaType("application/json; charset=utf-8"))
                 .header(RequestTracingFilter.HEADER, traceId)
