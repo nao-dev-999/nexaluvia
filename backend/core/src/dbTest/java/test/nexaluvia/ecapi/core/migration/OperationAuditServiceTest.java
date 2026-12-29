@@ -148,7 +148,7 @@ class OperationAuditServiceTest {
         events.start();
         logger.addAppender(events);
         MDC.put("traceId", "a".repeat(32));
-        MDC.put("apiId", "AP-050");
+        MDC.put("apiId", "AP0050");
         try {
             tx.executeWithoutResult(status -> {
                 BusinessAppLog.afterCommit(getClass(), BusinessAppLog.Event.ORDER_STATE,
@@ -166,7 +166,7 @@ class OperationAuditServiceTest {
             var json = JsonMapper.builder().build().readTree(events.list.getFirst().getFormattedMessage());
             assertEquals("app", json.get("logType").asText());
             assertEquals("INFO", json.get("level").asText());
-            assertEquals("AP-050", json.get("apiId").asText());
+            assertEquals("AP0050", json.get("apiId").asText());
             assertEquals("a".repeat(32), json.get("traceId").asText());
             assertEquals("2701050000001237", json.get("target").asText());
             assertTrue(json.get("error").isNull());

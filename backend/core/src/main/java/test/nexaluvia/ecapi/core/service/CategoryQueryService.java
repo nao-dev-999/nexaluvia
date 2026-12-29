@@ -11,7 +11,7 @@ import test.nexaluvia.ecapi.core.repository.CategoryRepository;
 import test.nexaluvia.ecapi.core.repository.CategoryRow;
 
 /**
- * AP-003 database query logic only. Authentication, cache, data-source routing and
+ * AP0003 database query logic only. Authentication, cache, data-source routing and
  * Spring bean registration belong to the API integration step.
  */
 public class CategoryQueryService {

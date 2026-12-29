@@ -12,11 +12,11 @@ import java.util.function.Supplier;
 /** One invocation of this wrapper is one attempt; the client owns business and retry decisions. */
 public final class ExternalCallLog {
     public enum Operation {
-        AUTHORIZE("IF-001", "与信", true),
-        VOID("IF-001", "与信の取り消し", true),
-        REFUND("IF-001", "返金", true),
-        PAYMENT_LOOKUP("IF-001", "照会", false),
-        SHIPMENT_LOOKUP("IF-002", "配送状況の取得", false),
+        AUTHORIZE("IF0001", "与信", true),
+        VOID("IF0001", "与信の取り消し", true),
+        REFUND("IF0001", "返金", true),
+        PAYMENT_LOOKUP("IF0001", "照会", false),
+        SHIPMENT_LOOKUP("IF0002", "配送状況の取得", false),
         SEARCH("opensearch", "商品の検索", false),
         S3_SAVE("s3", "CSVの保存", false),
         S3_GET("s3", "CSVの取得", false);
@@ -91,7 +91,7 @@ public final class ExternalCallLog {
                 && reply.externalCode().matches("[A-Za-z0-9_.-]{1,64}") ? reply.externalCode() : null;
         // The provider-specific client must verify that this is a transaction identifier,
         // not a token or other credential, before supplying it.
-        String tx = "IF-001".equals(attempt.operation().system) && reply.verifiedTransactionId() != null
+        String tx = "IF0001".equals(attempt.operation().system) && reply.verifiedTransactionId() != null
                 && reply.verifiedTransactionId().matches("[A-Za-z0-9_-]{1,128}")
                 ? reply.verifiedTransactionId() : null;
         Integer status = reply.status() != null && reply.status() >= 100 && reply.status() <= 599

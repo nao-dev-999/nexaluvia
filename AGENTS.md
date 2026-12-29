@@ -17,6 +17,7 @@
 - batch: config、job、service、common。ジョブ間の直接依存を避ける。
 - DTO は record を使う。Controller は入力・応答の変換と Service 呼び出しに限定し、Entity を直接返さない。Service に HTTP/Cookie/Session の責務を持ち込まない。
 - 取得は読み取り専用トランザクションを原則とする。更新、排他、監査情報、例外、ログの詳細は方式設計に従う。
+- システムの固定ID（AP、IF、BT、SC、FN、ML、RP、JN、COM、E、V、Q、I、S、B）は接頭辞＋数字4桁（ゼロ埋め、ハイフンなし）とする。WBS・要件管理ID、外部サービス固有のコード、業務データの値はこの規則の対象外。ヘルスチェックの内部識別子 HEALTH はAPI IDではない。
 - 日時は Instant、日付は LocalDate を基本とする。
 - フロントは Next.js App Router、React、TypeScript。顧客向けと管理画面は別アプリ、共通部品は共有。OpenAPI から型を生成し、API 設計との整合を確認する。
 - PostgreSQL / Flyway。スキーマと移行手順は DB 設計に従う。移行済み SQL は変更せず、新しい移行で修正する。アプリ起動時の本番マイグレーションは行わない。

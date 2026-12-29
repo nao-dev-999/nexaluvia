@@ -27,7 +27,7 @@ class ExternalCallLogTest {
         logs.start();
         logger.addAppender(logs);
         MDC.put("traceId", "a".repeat(32));
-        MDC.put("apiId", "AP-015");
+        MDC.put("apiId", "AP0015");
     }
 
     @AfterEach
@@ -52,8 +52,8 @@ class ExternalCallLogTest {
         var end = log(1);
         assertEquals("external", end.get("logType").asText());
         assertEquals("a".repeat(32), end.get("traceId").asText());
-        assertEquals("AP-015", end.get("apiId").asText());
-        assertEquals("IF-001", end.get("system").asText());
+        assertEquals("AP0015", end.get("apiId").asText());
+        assertEquals("IF0001", end.get("system").asText());
         assertEquals("end", end.get("event").asText());
         assertEquals("success", end.get("result").asText());
         assertEquals("INFO", end.get("level").asText());
@@ -87,6 +87,7 @@ class ExternalCallLogTest {
                 () -> new ExternalCallLog.Reply<>(null, FAILURE, 502, "fixture-unknown", "tr_fixture", false));
         assertEquals(1, logs.list.size());
         assertEquals("end", log(0).get("event").asText());
+        assertEquals("IF0002", log(0).get("system").asText());
         assertEquals("ERROR", log(0).get("level").asText());
         assertTrue(log(0).get("externalCode").isNull());
         assertTrue(log(0).get("transactionId").isNull());

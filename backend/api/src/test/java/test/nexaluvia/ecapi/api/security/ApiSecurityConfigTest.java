@@ -148,7 +148,7 @@ class ApiSecurityConfigTest {
             assertEquals(3, access.list.size());
             var success = mapper.readTree(access.list.get(0).getFormattedMessage());
             assertEquals("access", success.get("logType").asText());
-            assertEquals("AP-003", success.get("apiId").asText());
+            assertEquals("AP0003", success.get("apiId").asText());
             assertEquals("/v1/categories", success.get("path").asText());
             assertEquals(TRACE, success.get("traceId").asText());
             assertEquals(200, success.get("status").asInt());
@@ -183,7 +183,7 @@ class ApiSecurityConfigTest {
         assertEquals("E0007", a.get("code").asText());
         assertEquals("app", e.get("logType").asText());
         assertEquals("ERROR", e.get("level").asText());
-        assertEquals("AP-002", e.get("apiId").asText());
+        assertEquals("AP0002", e.get("apiId").asText());
         assertEquals(TRACE, e.get("traceId").asText());
         assertEquals("E0007", e.get("code").asText());
         assertEquals(IllegalStateException.class.getName(), e.get("error").get("type").asText());

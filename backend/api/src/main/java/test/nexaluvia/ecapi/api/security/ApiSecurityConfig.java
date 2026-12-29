@@ -61,7 +61,7 @@ public class ApiSecurityConfig {
                 .securityContext(context -> context
                         .requireExplicitSave(true)
                         .securityContextRepository(new NullSecurityContextRepository()))
-                // AP-019 remains closed until webhook signature verification exists.
+                // AP0019 remains closed until webhook signature verification exists.
                 .authorizeHttpRequests(auth -> auth.anyRequest().denyAll())
                 .build();
     }
