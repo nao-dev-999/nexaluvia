@@ -13,6 +13,7 @@ import org.slf4j.MDC;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import test.nexaluvia.ecapi.core.component.IntegrationLog;
 import test.nexaluvia.ecapi.core.component.RepositorySqlContext;
+import test.nexaluvia.ecapi.core.component.SqlLogSequence;
 import test.nexaluvia.ecapi.core.component.SqlLoggingDataSource;
 import tools.jackson.databind.json.JsonMapper;
 import org.hibernate.Session;
@@ -55,7 +56,7 @@ class CategoryRepositoryTest {
                 logger.addAppender(logs);
                 MDC.put("traceId", "a".repeat(32));
                 MDC.put("apiId", "AP0003");
-                try {
+                try (var scope = SqlLogSequence.open()) {
                     verifyQueries(service, active, inactive, hidden, deleted, orphan, logs);
                 } finally {
                     MDC.remove("traceId");
@@ -81,8 +82,12 @@ class CategoryRepositoryTest {
         assertFalse(customer.stream().anyMatch(List.of(inactive, hidden, deleted, orphan)::contains));
         assertEquals(2, logs.list.size(), "one record per actual SELECT");
         var mapper = JsonMapper.builder().build();
-        for (var event : logs.list) {
+        for (int i = 0; i < logs.list.size(); i++) {
+            var event = logs.list.get(i);
             var log = mapper.readTree(event.getFormattedMessage());
+            assertEquals(i + 1, log.get("sqlSequence").asLong());
+            assertTrue(log.get("sql").asText().contains("ec.categories"));
+            assertTrue(log.get("fetchElapsedMs").isIntegralNumber());
             assertEquals("db", log.get("logType").asText());
             assertEquals("CategoryRepository.findAllRows", log.get("sqlId").asText());
             assertEquals("SELECT", log.get("operation").asText());
@@ -92,7 +97,6 @@ class CategoryRepositoryTest {
             assertEquals("a".repeat(32), log.get("traceId").asText());
             assertTrue(log.get("sqlState").isNull());
             assertFalse(event.getFormattedMessage().contains("Test category"));
-            assertFalse(event.getFormattedMessage().contains("ec.categories"));
         }
         assertEquals(null, MDC.get("sqlId"));
     }
