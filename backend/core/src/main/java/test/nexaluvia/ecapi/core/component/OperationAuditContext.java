@@ -31,8 +31,16 @@ public class OperationAuditContext {
 
     public static <T> T asAdmin(long id, Instant time, Supplier<T> work) {
         if (id <= 0) throw new IllegalArgumentException("Invalid administrator ID");
+        return asActor("admin:" + id, time, work);
+    }
+
+    /** Actor and time are supplied by the trusted caller, never directly by a request body. */
+    public static <T> T asActor(String actor, Instant time, Supplier<T> work) {
+        if (actor == null || !actor.matches("(member|admin):[1-9][0-9]{0,18}|guest|AP0019|BT[0-9]{4}")) {
+            throw new IllegalArgumentException("Invalid audit actor");
+        }
         var previous = CURRENT.get();
-        CURRENT.set(new Stamp("admin:" + id, java.util.Objects.requireNonNull(time)));
+        CURRENT.set(new Stamp(actor, java.util.Objects.requireNonNull(time)));
         try {
             return work.get();
         } finally {
