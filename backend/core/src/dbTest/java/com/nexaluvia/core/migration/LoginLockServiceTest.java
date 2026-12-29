@@ -5,6 +5,9 @@ import static com.nexaluvia.core.service.LoginLockService.Decision.*;
 import static com.nexaluvia.core.service.LoginLockService.Outcome.INVALID_PASSWORD;
 import static org.junit.jupiter.api.Assertions.*;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import javax.sql.DataSource;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -14,38 +17,60 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import com.nexaluvia.core.component.OperationAuditContext;
+import com.nexaluvia.core.entity.Member;
+import com.nexaluvia.core.entity.Admin;
+import com.nexaluvia.core.repository.MemberRepository;
+import com.nexaluvia.core.repository.AdminRepository;
 import com.nexaluvia.core.exception.BusinessException;
 import com.nexaluvia.core.repository.LoginLockRepository;
 import com.nexaluvia.core.service.LoginLockService;
 
 class LoginLockServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-30T00:00:00Z");
+    private static AnnotationConfigApplicationContext context;
     private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
     private LoginLockService service;
+    private EntityManager entityManager;
 
     @BeforeAll
     static void migrate() {
         MigrationMain.main(new String[0]);
+        context = new AnnotationConfigApplicationContext(Config.class);
+    }
+
+    @AfterAll
+    static void cleanup() {
+        if (context != null) context.close();
     }
 
     @BeforeEach
     void setUp() {
-        var source = new DriverManagerDataSource(
-                MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_JDBC_URL"),
-                MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_USER"),
-                MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_PASSWORD"));
-        jdbc = new JdbcTemplate(source);
-        var manager = new DataSourceTransactionManager(source);
+        // JDBC only for test fixture setup/independent DB assertions, not the production lock logic.
+        jdbc = new JdbcTemplate(context.getBean(DataSource.class));
+        var manager = context.getBean(PlatformTransactionManager.class);
         transaction = new TransactionTemplate(manager);
-        service = new LoginLockService(new LoginLockRepository(jdbc), manager, Clock.fixed(NOW, ZoneOffset.UTC));
+        entityManager = SharedEntityManagerCreator.createSharedEntityManager(context.getBean(EntityManagerFactory.class));
+        service = new LoginLockService(context.getBean(LoginLockRepository.class), manager, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -108,15 +133,13 @@ class LoginLockServiceTest {
         try {
             assertEquals(INVALID_CREDENTIALS, service.completeAttempt(MEMBER, id, 1, INVALID_PASSWORD));
             transaction.executeWithoutResult(status -> {
-                jdbc.update("UPDATE ec.members SET password_hash='new-fixture',version=version+1 WHERE member_id=?", id);
-                service.resetAfterPasswordChange(MEMBER, id, "guest", NOW);
+                changePasswordAndReset(id);
                 status.setRollbackOnly();
             });
             assertEquals(1, count("members", "member_id", id));
             assertEquals(1, version("members", "member_id", id));
             transaction.executeWithoutResult(status -> {
-                jdbc.update("UPDATE ec.members SET password_hash='new-fixture',version=version+1 WHERE member_id=?", id);
-                service.resetAfterPasswordChange(MEMBER, id, "guest", NOW);
+                changePasswordAndReset(id);
             });
             assertEquals(0, count("members", "member_id", id));
             assertEquals(2, version("members", "member_id", id));
@@ -162,6 +185,64 @@ class LoginLockServiceTest {
         }
     }
 
+    private void changePasswordAndReset(long id) {
+        OperationAuditContext.asActor("guest", NOW, () -> {
+            var account = entityManager.find(Member.class, id);
+            account.changePasswordHash("new-fixture");
+            service.resetAfterPasswordChange(MEMBER, id, "guest", NOW);
+            assertTrue(entityManager.contains(account));
+            assertEquals(0, account.getLoginFailCount());
+            assertNull(account.getLockedUntil());
+            assertEquals(2, account.getVersion());
+            return null;
+        });
+    }
+
+    @Test
+    void normalJpaUpdateDoesNotOverwriteConcurrentLockState() throws Exception {
+        long id = member();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            transaction.executeWithoutResult(status -> {
+                var account = entityManager.find(Member.class, id);
+                assertEquals(0, account.getLoginFailCount());
+                var failure = executor.submit(() -> service.completeAttempt(MEMBER, id, 1, INVALID_PASSWORD));
+                try {
+                    assertEquals(INVALID_CREDENTIALS, failure.get(10, TimeUnit.SECONDS));
+                } catch (Exception error) {
+                    throw new AssertionError(error);
+                }
+                OperationAuditContext.asActor("guest", NOW, () -> {
+                    account.changePasswordHash("another-fixture");
+                    entityManager.flush();
+                    return null;
+                });
+            });
+            assertEquals(1, count("members", "member_id", id));
+            assertEquals(2, version("members", "member_id", id));
+        } finally {
+            jdbc.update("DELETE FROM ec.members WHERE member_id = ?", id);
+        }
+    }
+
+    @Test
+    void resettingOneAccountKeepsUnrelatedManagedEntity() {
+        long id = member();
+        long other = admin();
+        try {
+            assertEquals(INVALID_CREDENTIALS, service.completeAttempt(MEMBER, id, 1, INVALID_PASSWORD));
+            transaction.executeWithoutResult(status -> {
+                var unrelated = entityManager.find(Admin.class, other);
+                changePasswordAndReset(id);
+                assertTrue(entityManager.contains(unrelated));
+            });
+            assertEquals(0, count("members", "member_id", id));
+            assertEquals(1, version("admins", "admin_id", other));
+        } finally {
+            jdbc.update("DELETE FROM ec.members WHERE member_id = ?", id);
+            jdbc.update("DELETE FROM ec.admins WHERE admin_id = ?", other);
+        }
+    }
+
     private long member() {
         return jdbc.queryForObject("""
                 INSERT INTO ec.members(email,full_name,status_code,created_by,updated_by,password_hash)
@@ -190,5 +271,37 @@ class LoginLockServiceTest {
         var result = jdbc.queryForObject("SELECT locked_until FROM ec." + table + " WHERE " + idColumn + "=?",
                 (rs, row) -> rs.getObject(1, OffsetDateTime.class), id);
         return result == null ? null : result.toInstant();
+    }
+    @Configuration(proxyBeanMethods = false)
+    @EnableJpaRepositories(basePackageClasses = MemberRepository.class)
+    @EnableTransactionManagement
+    @Import(OperationAuditContext.class)
+    static class Config {
+        @Bean DataSource dataSource() {
+            return new DriverManagerDataSource(
+                    MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_JDBC_URL"),
+                    MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_USER"),
+                    MigrationMain.requiredEnv("NEXALUVIA_MIGRATION_PASSWORD"));
+        }
+
+        @Bean LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource) {
+            var factory = new LocalContainerEntityManagerFactoryBean();
+            factory.setDataSource(dataSource);
+            factory.setPackagesToScan(Member.class.getPackageName());
+            factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+            factory.setJpaPropertyMap(java.util.Map.of("hibernate.hbm2ddl.auto", "validate"));
+            return factory;
+        }
+
+        @Bean PlatformTransactionManager transactionManager(EntityManagerFactory factory, DataSource source) {
+            var manager = new JpaTransactionManager(factory);
+            manager.setDataSource(source);
+            return manager;
+        }
+
+        @Bean LoginLockRepository loginLockRepository(MemberRepository members, AdminRepository admins,
+                EntityManagerFactory factory) {
+            return new LoginLockRepository(members, admins, SharedEntityManagerCreator.createSharedEntityManager(factory));
+        }
     }
 }

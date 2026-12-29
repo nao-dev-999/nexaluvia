@@ -189,9 +189,11 @@ OTP不一致はE4005（10回目ではE4002）。存在しない・無効な主�
 結果を確定する。戻り値のエラーをAPI側で返す（トランザクション内で例外にして回数を
 ロールバックしない）。セッション作成はAUTHENTICATEDの場合だけ。
 アカウント変更後の古い認証結果は受理しない。ロック待ち3秒超過はE0008。
-失敗回数・ロック日時のみの更新は明示SQLで監査日時・主体を入れ、versionを変更しない。
+会員・管理者のJPA EntityとSpring Data JPA Repositoryを使用する。
+行ロックは @Lock(PESSIMISTIC_WRITE)、失敗回数・ロック日時のみの更新は
+@Modifying の native query で監査日時・主体を入れてversionを変更しない。
+通常Entity更新ではロック用カラムを更新対象から除外する。明示更新後は対象Entityだけをrefreshし、
+ほかの管理中Entityをdetachしない。JpaTransactionManagerと同じEntityManagerFactoryを使用する。
 AP0027/AP0060の再設定はパスワード変更と同一の書き込みトランザクションで
-`resetAfterPasswordChange` を使用する。API組み込み・JPAアカウントEntity・セッション、
-TOTPの検証と再使用防止は後続。将来のJPAアカウントEntityではロック用カラムを
-通常のEntity更新から除外し、古い値で上書きしないこと。
+`resetAfterPasswordChange` を使用する。API組み込み・セッション、TOTPの検証と再使用防止は後続。
 会員テーブルを新規Flyway移行で追加（既存の管理者テーブルは変更なし）。

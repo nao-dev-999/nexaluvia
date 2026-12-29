@@ -44,7 +44,7 @@ public final class LoginLockService {
     private final TransactionTemplate write;
     private final Clock clock;
 
-    /** The transaction manager and repository must share the same primary database DataSource. */
+    /** The JpaTransactionManager and repositories must share the same primary EntityManagerFactory. */
     public LoginLockService(LoginLockRepository repository, PlatformTransactionManager manager, Clock clock) {
         this.repository = Objects.requireNonNull(repository);
         this.clock = Objects.requireNonNull(clock);
@@ -125,7 +125,7 @@ public final class LoginLockService {
 
     /**
      * AP0027/AP0060: reset only within the same write transaction as the actual password change.
-     * Caller must flush any pending credential update first and discard stale managed lock fields.
+     * The repository flushes pending credential updates before the native update and refreshes the account.
      * The reset itself does not increment version. A rollback must undo both operations.
      */
     public void resetAfterPasswordChange(AccountType type, long id, String actor, Instant now) {
@@ -150,7 +150,7 @@ public final class LoginLockService {
 
     private static RuntimeException mapLockFailure(DataAccessException failure) {
         if (failure instanceof PessimisticLockingFailureException) return new BusinessException("E0008");
-        // PostgreSQL lock_timeout is 55P03, even when JDBC classifies it as uncategorized.
+        // PostgreSQL lock_timeout is 55P03, even when the persistence exception is not classified as a lock failure.
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sql && "55P03".equals(sql.getSQLState())) {
                 return new BusinessException("E0008");

@@ -1,28 +1,20 @@
 package com.nexaluvia.core.repository;
 
-import java.sql.Types;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.nexaluvia.core.entity.Admin;
+import com.nexaluvia.core.entity.Member;
 
-/** Explicit SQL: lock-only updates must not increment the JPA version. */
+/** Shared lock operations delegated to the Spring Data JPA repositories. */
 public class LoginLockRepository {
     public enum AccountType {
-        MEMBER("ec.members", "member_id", "status_code = '20'", "member:"),
-        ADMIN("ec.admins", "admin_id", "is_active = true", "admin:");
+        MEMBER("member:"), ADMIN("admin:");
 
-        private final String table;
-        private final String id;
-        private final String active;
         private final String actorPrefix;
 
-        AccountType(String table, String id, String active, String actorPrefix) {
-            this.table = table;
-            this.id = id;
-            this.active = active;
+        AccountType(String actorPrefix) {
             this.actorPrefix = actorPrefix;
         }
 
@@ -33,40 +25,47 @@ public class LoginLockRepository {
 
     public record LockRow(int failCount, Instant lockedUntil, int version, boolean active) {}
 
-    private final JdbcTemplate jdbc;
+    private final MemberRepository members;
+    private final AdminRepository admins;
+    private final EntityManager entityManager;
 
-    public LoginLockRepository(JdbcTemplate jdbc) {
-        this.jdbc = Objects.requireNonNull(jdbc);
+    /** EntityManager must be a transaction-bound shared proxy from the same JPA factory. */
+    public LoginLockRepository(MemberRepository members, AdminRepository admins, EntityManager entityManager) {
+        this.members = Objects.requireNonNull(members);
+        this.admins = Objects.requireNonNull(admins);
+        this.entityManager = Objects.requireNonNull(entityManager);
     }
 
     public void configureLockTimeout() {
-        jdbc.execute("SET LOCAL lock_timeout = '3s'");
+        // PostgreSQL transaction-local setting (equivalent to SET LOCAL), via JPA, not JDBC.
+        entityManager.createNativeQuery("SELECT set_config('lock_timeout', '3s', true)").getSingleResult();
     }
 
-    /** SQL identifiers are exclusively fixed enum constants; no caller input is interpolated. */
     public Optional<LockRow> findForUpdate(AccountType type, long id) {
-        String sql = "SELECT login_fail_count, locked_until, version, " + type.active
-                + " AS account_active FROM " + type.table + " WHERE " + type.id
-                + " = ? AND deleted_at IS NULL FOR UPDATE";
-        return jdbc.query(sql, (rs, rowNum) -> {
-            var until = rs.getObject("locked_until", OffsetDateTime.class);
-            return new LockRow(rs.getInt("login_fail_count"), until == null ? null : until.toInstant(),
-                    rs.getInt("version"), rs.getBoolean("account_active"));
-        }, id).stream().findFirst();
+        return switch (type) {
+            case MEMBER -> members.findByIdForUpdate(id).map(member -> new LockRow(
+                    member.getLoginFailCount(), member.getLockedUntil(), member.getVersion(),
+                    "20".equals(member.getStatusCode())));
+            case ADMIN -> admins.findByIdForUpdate(id).map(admin -> new LockRow(
+                    admin.getLoginFailCount(), admin.getLockedUntil(), admin.getVersion(), admin.isActive()));
+        };
     }
 
-    /** Caller owns the row lock and write transaction; no credential or version change. */
+    /** Caller owns the row lock and write transaction. No version change for the lock update. */
     public void update(AccountType type, long id, int count, Instant until, Instant now, String actor) {
-        String sql = "UPDATE " + type.table + " SET login_fail_count = ?, locked_until = ?,"
-                + " updated_at = ?, updated_by = ? WHERE " + type.id + " = ? AND deleted_at IS NULL";
-        int changed = jdbc.update(sql, ps -> {
-            ps.setInt(1, count);
-            if (until == null) ps.setNull(2, Types.TIMESTAMP_WITH_TIMEZONE);
-            else ps.setObject(2, OffsetDateTime.ofInstant(until, ZoneOffset.UTC));
-            ps.setObject(3, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
-            ps.setString(4, actor);
-            ps.setLong(5, id);
-        });
+        int changed = switch (type) {
+            case MEMBER -> members.updateLoginLock(id, count, until, now, actor);
+            case ADMIN -> admins.updateLoginLock(id, count, until, now, actor);
+        };
         if (changed != 1) throw new IllegalStateException("Account lock update did not affect one row");
+
+        // Refresh only the affected account. A bulk update bypasses the persistence context;
+        // clearing the entire context could detach unrelated entities in a password reset transaction.
+        Object account = switch (type) {
+            case MEMBER -> entityManager.find(Member.class, id);
+            case ADMIN -> entityManager.find(Admin.class, id);
+        };
+        if (account == null) throw new IllegalStateException("Updated account not found");
+        entityManager.refresh(account);
     }
 }
