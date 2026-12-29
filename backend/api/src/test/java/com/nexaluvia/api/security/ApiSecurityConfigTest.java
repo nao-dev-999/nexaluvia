@@ -1,0 +1,263 @@
+package com.nexaluvia.api.security;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import com.nexaluvia.api.config.StructuredApiLog;
+import com.nexaluvia.api.filter.LoginUserLogFilter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import com.nexaluvia.api.exception.ApiInputExceptionHandler;
+import tools.jackson.databind.json.JsonMapper;
+
+class ApiSecurityConfigTest {
+
+    private static final String TRACE = "0123456789abcdef0123456789abcdef";
+    private final JsonMapper mapper = JsonMapper.builder().build();
+    private AnnotationConfigWebApplicationContext context;
+    private MockMvc mvc;
+    private final ListAppender<ILoggingEvent> access = new ListAppender<>();
+    private final ListAppender<ILoggingEvent> app = new ListAppender<>();
+
+    @BeforeEach
+    void setUp() {
+        context = new AnnotationConfigWebApplicationContext();
+        context.setServletContext(new MockServletContext());
+        context.register(WebConfig.class);
+        context.refresh();
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        access.start();
+        app.start();
+        ((Logger) LoggerFactory.getLogger(StructuredApiLog.ACCESS_LOGGER)).addAppender(access);
+        ((Logger) LoggerFactory.getLogger(StructuredApiLog.APP_LOGGER)).addAppender(app);
+    }
+
+    @AfterEach
+    void close() {
+        ((Logger) LoggerFactory.getLogger(StructuredApiLog.ACCESS_LOGGER)).detachAppender(access);
+        ((Logger) LoggerFactory.getLogger(StructuredApiLog.APP_LOGGER)).detachAppender(app);
+        access.stop();
+        app.stop();
+        context.close();
+    }
+
+    @Test
+    void publicRouteAllowsAnonymousWithoutSession() throws Exception {
+        var result = mvc.perform(get("/v1/categories").header("X-Trace-Id", TRACE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        assertEquals("categories", result.getResponse().getContentAsString());
+        assertEquals(TRACE, result.getResponse().getHeader("X-Trace-Id"));
+        assertNull(result.getRequest().getSession(false));
+    }
+
+    @Test
+    void memberRouteRequiresExistingAuthenticatedSession() throws Exception {
+        var result = mvc.perform(get("/v1/members/me")).andReturn();
+        assertError(result, 401, "E0002");
+        assertNull(result.getRequest().getSession(false));
+        assertEquals(200, mvc.perform(get("/v1/members/me").session(session("ROLE_MEMBER")))
+                .andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void adminUrlRejectsMemberAndMemberUrlRejectsAdmin() throws Exception {
+        assertError(mvc.perform(get("/v1/admin/products").session(session("ROLE_MEMBER")))
+                .andReturn(), 403, "E0003");
+        assertError(mvc.perform(get("/v1/members/me").session(session("ROLE_PRODUCT_MANAGER")))
+                .andReturn(), 403, "E0003");
+    }
+
+    @Test
+    void adminMethodSecurityCanNarrowUrlAuthorization() throws Exception {
+        assertEquals(200, mvc.perform(get("/v1/admin/products").session(session("ROLE_PRODUCT_MANAGER")))
+                .andReturn().getResponse().getStatus());
+        assertError(mvc.perform(get("/v1/admin/products").session(session("ROLE_SUPPORT")))
+                .andReturn(), 403, "E0003");
+    }
+
+    @Test
+    void sharedAuthRouteAcceptsMemberAndAdministrator() throws Exception {
+        assertEquals(200, mvc.perform(post("/v1/auth/logout").session(session("ROLE_MEMBER")))
+                .andReturn().getResponse().getStatus());
+        assertEquals(200, mvc.perform(post("/v1/auth/logout").session(session("ROLE_SYSTEM_ADMIN")))
+                .andReturn().getResponse().getStatus());
+        assertError(mvc.perform(post("/v1/auth/logout")).andReturn(), 401, "E0002");
+    }
+
+    @Test
+    void unknownPathIs404BeforeAuthentication() throws Exception {
+        assertError(mvc.perform(get("/v1/admin/unknown")).andReturn(), 404, "E0004");
+        assertError(mvc.perform(get("/v1/admin/unknown").session(session("ROLE_MEMBER")))
+                .andReturn(), 404, "E0004");
+    }
+
+    @Test
+    void wrongHttpMethodDoesNotBecomeAnAuthorizedRoute() throws Exception {
+        assertError(mvc.perform(post("/v1/admin/products")).andReturn(), 404, "E0004");
+    }
+
+    @Test
+    void webhookDoesNotUseMemberOrAdminSessionAndIsClosedUntilSignatureVerification() throws Exception {
+        assertError(mvc.perform(post("/v1/webhooks/payment")).andReturn(), 401, "E0002");
+        assertError(mvc.perform(post("/v1/webhooks/payment").session(session("ROLE_SYSTEM_ADMIN")))
+                .andReturn(), 401, "E0002");
+        assertError(mvc.perform(post("/v1/webhooks/unknown")).andReturn(), 404, "E0004");
+    }
+
+    @Test
+    void knownButNotImplementedPublicRouteUsesCommon404() throws Exception {
+        assertError(mvc.perform(get("/v1/products")).andReturn(), 404, "E0004");
+    }
+
+    @Test
+    void accessLogCoversSuccessDenialAndUnknownPathWithoutInputValues() throws Exception {
+        MDC.put("apiId", "outer");
+        try {
+            mvc.perform(get("/v1/categories").queryParam("q", "private-search")
+                    .header("X-Trace-Id", TRACE).header("X-Client-Ip", "203.0.113.10")
+                    .header("Cookie", "sessionId=private-cookie")).andReturn();
+            assertEquals("outer", MDC.get("apiId"));
+            mvc.perform(get("/v1/members/me")).andReturn();
+            mvc.perform(get("/v1/private-path").header("X-Client-Ip", "private-header")).andReturn();
+            assertEquals(3, access.list.size());
+            var success = mapper.readTree(access.list.get(0).getFormattedMessage());
+            assertEquals("access", success.get("logType").asText());
+            assertEquals("AP0003", success.get("apiId").asText());
+            assertEquals("/v1/categories", success.get("path").asText());
+            assertEquals(TRACE, success.get("traceId").asText());
+            assertEquals(200, success.get("status").asInt());
+            assertEquals("203.0.113.10", success.get("clientIp").asText());
+            assertTrue(success.get("time").asText().endsWith("+09:00"));
+            assertTrue(success.get("code").isNull());
+            assertFalse(success.toString().contains("private"));
+            assertFalse(success.has("level"));
+            var denied = mapper.readTree(access.list.get(1).getFormattedMessage());
+            assertEquals(401, denied.get("status").asInt());
+            assertEquals("E0002", denied.get("code").asText());
+            var unknown = mapper.readTree(access.list.get(2).getFormattedMessage());
+            assertEquals("E0004", unknown.get("code").asText());
+            assertTrue(unknown.get("path").isNull());
+            assertTrue(unknown.get("clientIp").isNull());
+            assertFalse(unknown.toString().contains("private"));
+        } finally {
+            MDC.remove("apiId");
+        }
+    }
+
+    @Test
+    void serverErrorAndAccessLogShareTraceAndDoNotExposeExceptionOrPathValues() throws Exception {
+        var result = mvc.perform(get("/v1/products/private-id").header("X-Trace-Id", TRACE))
+                .andReturn();
+        assertError(result, 500, "E0007");
+        assertEquals(1, access.list.size());
+        assertEquals(1, app.list.size());
+        var a = mapper.readTree(access.list.getFirst().getFormattedMessage());
+        var e = mapper.readTree(app.list.getFirst().getFormattedMessage());
+        assertEquals("/v1/products/{id}", a.get("path").asText());
+        assertEquals("E0007", a.get("code").asText());
+        assertEquals("app", e.get("logType").asText());
+        assertEquals("ERROR", e.get("level").asText());
+        assertEquals("AP0002", e.get("apiId").asText());
+        assertEquals(TRACE, e.get("traceId").asText());
+        assertEquals("E0007", e.get("code").asText());
+        assertEquals(IllegalStateException.class.getName(), e.get("error").get("type").asText());
+        assertFalse(a.toString().contains("private-id"));
+        assertFalse(e.toString().contains("private-exception"));
+        assertNull(MDC.get("apiId"));
+    }
+
+    @Test
+    void healthHasTraceButNoAccessLog() throws Exception {
+        var response = mvc.perform(get("/health")).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        assertNotNull(response.getHeader("X-Trace-Id"));
+        assertTrue(access.list.isEmpty());
+    }
+
+    @Test
+    void typedIdentityIsLoggedButArbitraryPrincipalIsNot() throws Exception {
+        var session = session("ROLE_MEMBER");
+        var auth = UsernamePasswordAuthenticationToken.authenticated(
+                new Identity(12345, false), null, AuthorityUtils.createAuthorityList("ROLE_MEMBER"));
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(auth));
+        mvc.perform(get("/v1/members/me").session(session)).andReturn();
+        mvc.perform(get("/v1/members/me").session(session("ROLE_MEMBER"))).andReturn();
+        assertEquals("member:12345",
+                mapper.readTree(access.list.get(0).getFormattedMessage()).get("user").asText());
+        assertTrue(mapper.readTree(access.list.get(1).getFormattedMessage()).get("user").isNull());
+        assertNull(MDC.get("user"));
+    }
+
+    record Identity(long logUserId, boolean administrator) implements LoginUserLogFilter.LogIdentity {}
+
+    private MockHttpSession session(String authority) {
+        var session = new MockHttpSession(context.getServletContext());
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(
+                "test-user", null, AuthorityUtils.createAuthorityList(authority));
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(authentication));
+        return session;
+    }
+
+    private void assertError(MvcResult result, int status, String code) throws Exception {
+        var response = result.getResponse();
+        assertEquals(status, response.getStatus(), response.getContentAsString());
+        var json = mapper.readTree(response.getContentAsString());
+        assertEquals(code, json.get("code").asText());
+        assertEquals(response.getHeader("X-Trace-Id"), json.get("traceId").asText());
+        assertTrue(json.get("traceId").asText().matches("[a-z0-9]{32}"));
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertTrue(json.get("fields").isEmpty());
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebMvc
+    @Import(ApiSecurityConfig.class)
+    static class WebConfig {
+        @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }
+        @Bean ApiInputExceptionHandler apiInputExceptionHandler() { return new ApiInputExceptionHandler(); }
+        @Bean FixtureController fixtureController() { return new FixtureController(); }
+    }
+
+    @RestController
+    public static class FixtureController {
+        @GetMapping("/v1/categories") public String categories() { return "categories"; }
+        @GetMapping("/health") public String health() { return "ok"; }
+        @GetMapping("/v1/products/{id}") public String error() {
+            throw new IllegalStateException("private-exception");
+        }
+        @GetMapping("/v1/members/me") public String member() { return "member"; }
+        @GetMapping("/v1/admin/products")
+        @PreAuthorize("hasAuthority('ROLE_PRODUCT_MANAGER')")
+        public String adminProducts() { return "products"; }
+        @PostMapping("/v1/auth/logout") public String logout() { return "logout fixture"; }
+        @PostMapping("/v1/webhooks/payment") public String webhook() { return "must not be reached"; }
+    }
+}
