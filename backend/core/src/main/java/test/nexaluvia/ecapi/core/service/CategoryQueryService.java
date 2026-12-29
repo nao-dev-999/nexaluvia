@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 import test.nexaluvia.ecapi.core.repository.CategoryRepository;
 import test.nexaluvia.ecapi.core.repository.CategoryRow;
+import test.nexaluvia.ecapi.core.entity.Category;
 
 /**
  * AP0003 database query logic only. Authentication, cache, data-source routing and
@@ -16,10 +17,10 @@ import test.nexaluvia.ecapi.core.repository.CategoryRow;
  */
 public class CategoryQueryService {
 
-    private static final Comparator<CategoryRow> ORDER = Comparator
-            .comparing(CategoryRow::parentId, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparingInt(CategoryRow::sortNo)
-            .thenComparingLong(CategoryRow::categoryId);
+    private static final Comparator<Category> ORDER = Comparator
+            .comparing(Category::getParentId, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparingInt(Category::getSortNo)
+            .thenComparingLong(Category::getCategoryId);
 
     private final CategoryRepository repository;
 
@@ -29,33 +30,45 @@ public class CategoryQueryService {
 
     @Transactional(readOnly = true)
     public List<CategoryRow> findForCustomer() {
-        List<CategoryRow> rows = repository.findAllRows();
-        Map<Long, CategoryRow> byId = rows.stream()
-                .collect(Collectors.toMap(CategoryRow::categoryId, Function.identity()));
+        List<Category> rows = repository.findAll();
+        Map<Long, Category> byId = rows.stream()
+                .collect(Collectors.toMap(Category::getCategoryId, Function.identity()));
         return rows.stream()
                 .filter(row -> hasActiveAncestry(row, byId))
                 .sorted(ORDER)
+                .map(this::toRow)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<CategoryRow> findForAdmin() {
-        return repository.findAllRows().stream().sorted(ORDER).toList();
+        return repository.findAll().stream().sorted(ORDER).map(this::toRow).toList();
     }
 
-    private static boolean hasActiveAncestry(CategoryRow row, Map<Long, CategoryRow> byId) {
+    private static boolean hasActiveAncestry(Category row, Map<Long, Category> byId) {
         var visited = new HashSet<Long>();
-        CategoryRow current = row;
+        Category current = row;
         while (current != null) {
-            if (!current.active() || !visited.add(current.categoryId())) {
+            if (!current.isActive() || !visited.add(current.getCategoryId())) {
                 return false;
             }
-            if (current.parentId() == null) {
+            if (current.getParentId() == null) {
                 return true;
             }
-            current = byId.get(current.parentId());
+            current = byId.get(current.getParentId());
         }
         // Missing (including soft-deleted) parents must not expose descendants.
         return false;
+    }
+
+    private CategoryRow toRow(Category category) {
+        return new CategoryRow(
+                category.getCategoryId(),
+                category.getParentId(),
+                category.getName(),
+                category.getSortNo(),
+                category.isActive(),
+                category.getVersion()
+        );
     }
 }
