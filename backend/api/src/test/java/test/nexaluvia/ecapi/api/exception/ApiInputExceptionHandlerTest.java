@@ -39,18 +39,27 @@ class ApiInputExceptionHandlerTest {
         String body = response.getContentAsString();
         assertTrue(body.contains("\"code\":\"E0001\""));
         assertTrue(body.contains("\"name\":\"id\""));
-        assertTrue(body.contains("\"code\":\"V006\""));
+        assertTrue(body.contains("\"code\":\"V0006\""));
         assertTrue(body.contains(traceId));
         assertFalse(body.contains("secret"));
     }
 
     @Test
-    void invalidDateReturnsV013WithoutHyphen() throws Exception {
+    void invalidDateReturnsV0013() throws Exception {
         MockHttpServletResponse response = mvc.perform(get("/test/date/not-a-date"))
                 .andReturn().getResponse();
         assertEquals(400, response.getStatus());
         assertTrue(response.getContentAsString().contains("\"code\":\"E0001\""));
-        assertTrue(response.getContentAsString().contains("\"code\":\"V013\""));
+        assertTrue(response.getContentAsString().contains("\"code\":\"V0013\""));
+    }
+
+    @Test
+    void invalidBooleanReturnsV0009() throws Exception {
+        MockHttpServletResponse response = mvc.perform(get("/test/flag/invalid"))
+                .andReturn().getResponse();
+        assertEquals(400, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"code\":\"E0001\""));
+        assertTrue(response.getContentAsString().contains("\"code\":\"V0009\""));
     }
 
     @Test
@@ -83,6 +92,11 @@ class ApiInputExceptionHandlerTest {
         @GetMapping("/test/date/{date}")
         String getDate(@PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
             return date.toString();
+        }
+
+        @GetMapping("/test/flag/{flag}")
+        boolean getFlag(@PathVariable("flag") boolean flag) {
+            return flag;
         }
 
         @PostMapping("/test")

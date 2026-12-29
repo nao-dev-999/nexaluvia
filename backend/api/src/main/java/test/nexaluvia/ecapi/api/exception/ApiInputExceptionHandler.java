@@ -66,13 +66,13 @@ public class ApiInputExceptionHandler {
         if (Number.class.isAssignableFrom(type)
                 || type == byte.class || type == short.class || type == int.class
                 || type == long.class || type == float.class || type == double.class) {
-            return "V006";
+            return "V0006";
         }
         if (type == LocalDate.class || type == LocalDateTime.class || type == OffsetDateTime.class) {
-            return "V013";
+            return "V0013";
         }
         if (type.isEnum() || type == boolean.class || type == Boolean.class) {
-            return "V009";
+            return "V0009";
         }
         return null;
     }
