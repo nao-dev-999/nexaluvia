@@ -5,6 +5,22 @@ import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.core.JacksonException;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import test.nexaluvia.ecapi.core.exception.BusinessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +45,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import test.nexaluvia.ecapi.api.exception.ApiErrorResponse.FieldViolation;
 import test.nexaluvia.ecapi.api.filter.RequestTracingFilter;
 
-/** Initial MVC exception mapping; authentication and filter errors are handled separately. */
+/** Common MVC error mapping; security filters use the same response catalog. */
 @RestControllerAdvice
 public class ApiInputExceptionHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ApiInputExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
@@ -61,9 +78,46 @@ public class ApiInputExceptionHandler {
         try {
             return response(request, ApiErrorCode.INVALID_REQUEST, ValidationFieldErrors.collect(
                     exception.getParameter().getParameterType(), exception.getBindingResult().getAllErrors()));
-        } catch (IllegalStateException ex) {
+        } catch (RuntimeException ex) {
             // An undefined code or ambiguous IF ordering is a programming error, not client input.
-            return response(request, ApiErrorCode.INTERNAL_ERROR, List.of());
+            return serverError(request, ApiErrorCode.INTERNAL_ERROR, ex);
+        }
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodValidation(
+            HandlerMethodValidationException exception, HttpServletRequest request) {
+        if (exception.isForReturnValue()) return serverError(request, ApiErrorCode.INTERNAL_ERROR, exception);
+        try {
+            var fields = new java.util.LinkedHashMap<String, FieldViolation>();
+            for (var result : exception.getParameterValidationResults()) {
+                var parameter = result.getMethodParameter();
+                if (result instanceof ParameterErrors errors) {
+                    for (var field : ValidationFieldErrors.collect(parameter.getParameterType(), errors.getAllErrors())) {
+                        fields.putIfAbsent(field.name(), field);
+                    }
+                } else {
+                    String name = parameter.getParameterName();
+                    var header = parameter.getParameterAnnotation(RequestHeader.class);
+                    var path = parameter.getParameterAnnotation(PathVariable.class);
+                    var query = parameter.getParameterAnnotation(RequestParam.class);
+                    if (header != null) name = !header.name().isEmpty() ? header.name() : header.value();
+                    if (path != null) name = !path.name().isEmpty() ? path.name() : path.value();
+                    if (query != null) name = !query.name().isEmpty() ? query.name() : query.value();
+                    var codes = result.getResolvableErrors().stream()
+                            .map(error -> error.getDefaultMessage()).distinct().toList();
+                    if (codes.size() != 1 || !ValidationCode.contains(codes.getFirst())) {
+                        throw new IllegalStateException("Direct method check must define a single validation code");
+                    }
+                    if (ValidationFieldErrors.validName(name)
+                            || (header != null && name != null && name.matches("[A-Za-z][A-Za-z0-9-]{0,99}"))) {
+                        fields.putIfAbsent(name, new FieldViolation(name, codes.getFirst()));
+                    }
+                }
+            }
+            return response(request, ApiErrorCode.INVALID_REQUEST, List.copyOf(fields.values()));
+        } catch (RuntimeException ex) {
+            return serverError(request, ApiErrorCode.INTERNAL_ERROR, ex);
         }
     }
 
@@ -133,6 +187,56 @@ public class ApiInputExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(HttpServletRequest request) {
         return response(request, ApiErrorCode.FORBIDDEN, List.of());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleBodyTooLarge(HttpServletRequest request) {
+        return response(request, ApiErrorCode.INVALID_REQUEST, List.of());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuthenticationFailure(HttpServletRequest request) {
+        return response(request, ApiErrorCode.UNAUTHENTICATED, List.of());
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException exception, HttpServletRequest request) {
+        ApiErrorCode code = ApiErrorCode.fromCode(exception.code()).orElse(ApiErrorCode.INTERNAL_ERROR);
+        return code.status() >= 500 ? serverError(request, code, exception)
+                : response(request, code, List.of());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(HttpServletRequest request) {
+        return response(request, ApiErrorCode.CONFLICT, List.of());
+    }
+
+    @ExceptionHandler({PessimisticLockingFailureException.class, QueryTimeoutException.class,
+            DataAccessResourceFailureException.class, CannotCreateTransactionException.class})
+    public ResponseEntity<ApiErrorResponse> handleDatabaseUnavailable(Exception exception, HttpServletRequest request) {
+        return serverError(request, ApiErrorCode.UNAVAILABLE, exception);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnknownConstraint(
+            DataIntegrityViolationException exception, HttpServletRequest request) {
+        // A service must translate a known constraint to its documented business error.
+        return serverError(request, ApiErrorCode.INTERNAL_ERROR, exception);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request) {
+        return serverError(request, ApiErrorCode.INTERNAL_ERROR, exception);
+    }
+
+    private ResponseEntity<ApiErrorResponse> serverError(
+            HttpServletRequest request, ApiErrorCode code, Exception exception) {
+        // Keep the stack frames for diagnostics without logging untrusted messages or causes:
+        // JDBC/validation messages can contain SQL, request values or credentials.
+        var sanitized = new IllegalStateException(exception.getClass().getName());
+        sanitized.setStackTrace(exception.getStackTrace());
+        LOGGER.error("API error {} traceId={}", code.code(), RequestTracingFilter.resolveTraceId(request), sanitized);
+        return response(request, code, List.of());
     }
 
     private ResponseEntity<ApiErrorResponse> response(
