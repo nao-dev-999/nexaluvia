@@ -74,8 +74,9 @@ class LoginLockServiceTest {
 
     @Test
     void missingInactiveAndChangedCredentialsFailClosed() {
-        when(repository.findForUpdate(MEMBER, 1)).thenReturn(Optional.empty(),
-                Optional.of(new LockRow(2, null, 2, false)), Optional.of(new LockRow(2, null, 3, true)));
+        when(repository.findForUpdate(MEMBER, 1)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new LockRow(2, null, 2, false)))
+                .thenReturn(Optional.of(new LockRow(2, null, 3, true)));
         for (int i = 0; i < 3; i++) {
             assertEquals(INVALID_CREDENTIALS, service.completeAttempt(MEMBER, 1, 2, LoginLockService.Outcome.AUTHENTICATED));
         }

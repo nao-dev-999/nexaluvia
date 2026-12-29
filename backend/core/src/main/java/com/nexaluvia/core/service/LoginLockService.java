@@ -1,9 +1,11 @@
 package com.nexaluvia.core.service;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -83,8 +85,8 @@ public final class LoginLockService {
                 }
                 return decide(type, id, row.get(), outcome);
             }));
-        } catch (PessimisticLockingFailureException contention) {
-            throw new BusinessException("E0008");
+        } catch (DataAccessException failure) {
+            throw mapLockFailure(failure);
         }
     }
 
@@ -137,8 +139,23 @@ public final class LoginLockService {
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             throw new IllegalStateException("Password reset requires a write transaction");
         }
-        repository.configureLockTimeout();
-        if (repository.findForUpdate(type, id).isEmpty()) throw new BusinessException("E4001");
-        repository.update(type, id, 0, null, now, actor);
+        try {
+            repository.configureLockTimeout();
+            if (repository.findForUpdate(type, id).isEmpty()) throw new BusinessException("E4001");
+            repository.update(type, id, 0, null, now, actor);
+        } catch (DataAccessException failure) {
+            throw mapLockFailure(failure);
+        }
+    }
+
+    private static RuntimeException mapLockFailure(DataAccessException failure) {
+        if (failure instanceof PessimisticLockingFailureException) return new BusinessException("E0008");
+        // PostgreSQL lock_timeout is 55P03, even when JDBC classifies it as uncategorized.
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && "55P03".equals(sql.getSQLState())) {
+                return new BusinessException("E0008");
+            }
+        }
+        return failure;
     }
 }
