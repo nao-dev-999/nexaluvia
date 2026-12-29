@@ -12,10 +12,10 @@ class BatchArchitectureTest {
     void batchMustNotDependOnApi() {
         var classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("test.nexaluvia.ecapi.batch");
+                .importPackages("com.nexaluvia.batch");
 
-        noClasses().that().resideInAPackage("test.nexaluvia.ecapi.batch..")
-                .should().dependOnClassesThat().resideInAPackage("test.nexaluvia.ecapi.api..")
+        noClasses().that().resideInAPackage("com.nexaluvia.batch..")
+                .should().dependOnClassesThat().resideInAPackage("com.nexaluvia.api..")
                 .check(classes);
     }
 }
