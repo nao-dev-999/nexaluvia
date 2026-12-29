@@ -206,7 +206,8 @@ Redis Session を使う構成は `redis-session` プロファイルで有効化�
 SameSite=Lax/Strict。ログイン成功後に旧セッションを破棄し、検証済みIDと権限だけ保存する。
 会員・管理者間のcookie入れ替えを拒否する。共通認証経路で両cookieを転送しないこと。
 RedisのTLS・接続先、BFFとの境界、個別APIからのログイン・ログアウト・全失効、
-更新処理やRedis障害時の応答整合性、実Redisでの検証は後続。
+更新処理やRedis障害時の応答整合性、実ElastiCacheでの検証は後続。
+CIは隔離Redisを起動し、JSON保存・取得、索引によるセッション失効、OTP再使用防止を検証する。
 
 ## AUTH04 多要素認証
 
