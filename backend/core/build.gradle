@@ -1,3 +1,39 @@
 plugins {
     id 'java-library'
 }
+
+sourceSets {
+    migration
+    dbTest {
+        compileClasspath += sourceSets.migration.output
+        runtimeClasspath += sourceSets.migration.output
+    }
+}
+
+configurations {
+    migrationImplementation.extendsFrom implementation
+    dbTestImplementation.extendsFrom migrationImplementation, testImplementation
+    dbTestRuntimeOnly.extendsFrom migrationRuntimeOnly, testRuntimeOnly
+}
+
+dependencies {
+    migrationImplementation 'org.flywaydb:flyway-core'
+    migrationRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
+    migrationRuntimeOnly 'org.postgresql:postgresql'
+}
+
+tasks.register('migrateDatabase', JavaExec) {
+    group = 'database'
+    description = 'Apply and validate Flyway migrations using explicit migration credentials.'
+    classpath = sourceSets.migration.runtimeClasspath
+    mainClass = 'test.nexaluvia.ecapi.core.migration.MigrationMain'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('dbTest', Test) {
+    group = 'verification'
+    description = 'Verify Flyway migrations and PostgreSQL constraints against an isolated database.'
+    testClassesDirs = sourceSets.dbTest.output.classesDirs
+    classpath = sourceSets.dbTest.runtimeClasspath
+    shouldRunAfter tasks.named('test')
+}
