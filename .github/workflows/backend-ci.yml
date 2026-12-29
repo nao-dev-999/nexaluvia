@@ -30,3 +30,14 @@ jobs:
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
       - name: Build and test
         run: ./gradlew --no-daemon clean build
+      - name: Verify PostgreSQL migrations
+        shell: bash
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export NEXALUVIA_MIGRATION_PASSWORD="$POSTGRES_PASSWORD"
+          export NEXALUVIA_MIGRATION_USER=ec_migration
+          export NEXALUVIA_MIGRATION_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/nexaluvia
+          trap 'docker compose -f ../docker/compose-db.yml down -v' EXIT
+          docker compose -f ../docker/compose-db.yml up -d --wait
+          ./gradlew --no-daemon :core:dbTest
