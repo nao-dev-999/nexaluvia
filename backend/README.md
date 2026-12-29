@@ -1,6 +1,6 @@
 # Backend
 
-Gradle マルチプロジェクト。基底パッケージは `test.nexaluvia.ecapi`。
+Gradle マルチプロジェクト。基底パッケージは `com.nexaluvia`。
 
 | モジュール | 責務 |
 | --- | --- |
