@@ -40,7 +40,7 @@ class AccessLogFilterTimingTest {
             var mapper = JsonMapper.builder().build();
             var a = mapper.readTree(access.list.getFirst().getFormattedMessage());
             var w = mapper.readTree(app.list.getFirst().getFormattedMessage());
-            assertEquals("AP-003", a.get("apiId").asText());
+            assertEquals("AP0003", a.get("apiId").asText());
             assertEquals(a.get("apiId"), w.get("apiId"));
             assertEquals(a.get("traceId"), w.get("traceId"));
             assertEquals(1500, a.get("elapsedMs").asInt());

@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 /** Application warnings for continued processing and a missed response-time target. */
 public final class ApplicationWarningLog {
     private static final Set<String> THREE_SECOND_APIS =
-            Set.of("AP-015", "AP-017", "AP-051", "AP-052", "AP-063");
+            Set.of("AP0015", "AP0017", "AP0051", "AP0052", "AP0063");
 
     public enum ContinuedFailure {
         ELASTICACHE("ElastiCacheに接続できないが処理を継続した"),
@@ -36,7 +36,7 @@ public final class ApplicationWarningLog {
     /** Uses the API response-time design, not the separate maximum timeout. */
     public static void responseTime(Class<?> source, String apiId, long elapsedNanos) {
         try {
-            if (apiId == null || !apiId.matches("AP-[0-9]{3}")) return;
+            if (apiId == null || !apiId.matches("AP[0-9]{4}")) return;
             long targetNanos = TimeUnit.SECONDS.toNanos(THREE_SECOND_APIS.contains(apiId) ? 3 : 1);
             if (elapsedNanos > targetNanos) {
                 emit(source, "目標応答時間を超えた", null);

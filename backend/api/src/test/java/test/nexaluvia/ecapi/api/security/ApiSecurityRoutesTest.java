@@ -22,6 +22,17 @@ class ApiSecurityRoutesTest {
     }
 
     @Test
+    void systemApiIdsHaveFourDigitsAndAreUnique() {
+        var ids = new HashSet<String>();
+        for (var route : ApiSecurityRoutes.all()) {
+            if ("HEALTH".equals(route.apiId())) continue;
+            assertTrue(route.apiId().matches("AP[0-9]{4}"), route.apiId());
+            assertTrue(ids.add(route.apiId()), route.apiId());
+        }
+        assertEquals(59, ids.size());
+    }
+
+    @Test
     void categoryIsPublicButCategoryMutationIsAdministrative() {
         var get = new MockHttpServletRequest("GET", "/v1/categories");
         var post = new MockHttpServletRequest("POST", "/v1/admin/categories");

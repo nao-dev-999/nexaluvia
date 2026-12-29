@@ -54,7 +54,7 @@ class CategoryRepositoryTest {
                 logs.start();
                 logger.addAppender(logs);
                 MDC.put("traceId", "a".repeat(32));
-                MDC.put("apiId", "AP-003");
+                MDC.put("apiId", "AP0003");
                 try {
                     verifyQueries(service, active, inactive, hidden, deleted, orphan, logs);
                 } finally {
@@ -88,7 +88,7 @@ class CategoryRepositoryTest {
             assertEquals("SELECT", log.get("operation").asText());
             assertEquals("success", log.get("result").asText());
             assertEquals(admin.size(), log.get("rows").asInt());
-            assertEquals("AP-003", log.get("apiId").asText());
+            assertEquals("AP0003", log.get("apiId").asText());
             assertEquals("a".repeat(32), log.get("traceId").asText());
             assertTrue(log.get("sqlState").isNull());
             assertFalse(event.getFormattedMessage().contains("Test category"));

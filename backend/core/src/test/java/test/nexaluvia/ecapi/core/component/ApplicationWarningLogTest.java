@@ -24,7 +24,7 @@ class ApplicationWarningLogTest {
         logs.start();
         logger.addAppender(logs);
         MDC.put("traceId", "a".repeat(32));
-        MDC.put("apiId", "AP-021");
+        MDC.put("apiId", "AP0021");
     }
 
     @AfterEach
@@ -48,7 +48,7 @@ class ApplicationWarningLogTest {
             assertEquals(Level.WARN, entry.getLevel());
             assertEquals("WARN", json.get("level").asText());
             assertEquals("app", json.get("logType").asText());
-            assertEquals("AP-021", json.get("apiId").asText());
+            assertEquals("AP0021", json.get("apiId").asText());
             assertEquals("a".repeat(32), json.get("traceId").asText());
             assertTrue(json.get("time").asText().endsWith("+09:00"));
             assertEquals(getClass().getSimpleName(), json.get("logger").asText());
@@ -62,14 +62,16 @@ class ApplicationWarningLogTest {
 
     @Test
     void standardAndLongTargetsHaveStrictBoundaries() {
-        for (String id : new String[]{"AP-003", "AP-041", "AP-062", "AP-019"}) {
+        for (String id : new String[]{"AP0003", "AP0041", "AP0062", "AP0019"}) {
             assertThreshold(id, 1);
         }
-        for (String id : new String[]{"AP-015", "AP-017", "AP-051", "AP-052", "AP-063"}) {
+        for (String id : new String[]{"AP0015", "AP0017", "AP0051", "AP0052", "AP0063"}) {
             assertThreshold(id, 3);
         }
         ApplicationWarningLog.responseTime(getClass(), null, Long.MAX_VALUE);
         ApplicationWarningLog.responseTime(getClass(), "HEALTH", Long.MAX_VALUE);
+        ApplicationWarningLog.responseTime(getClass(), "AP-003", Long.MAX_VALUE);
+        ApplicationWarningLog.responseTime(getClass(), "AP003", Long.MAX_VALUE);
         assertTrue(logs.list.isEmpty());
     }
 
