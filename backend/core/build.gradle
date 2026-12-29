@@ -5,8 +5,8 @@ plugins {
 sourceSets {
     migration
     dbTest {
-        compileClasspath += sourceSets.migration.output
-        runtimeClasspath += sourceSets.migration.output
+        compileClasspath += sourceSets.main.output + sourceSets.migration.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.migration.output
     }
 }
 
@@ -17,6 +17,10 @@ configurations {
 }
 
 dependencies {
+    implementation 'org.springframework.data:spring-data-jpa'
+    implementation 'org.hibernate.orm:hibernate-core'
+    implementation 'org.springframework:spring-aspects'
+
     migrationImplementation 'org.flywaydb:flyway-core'
     migrationRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
     migrationRuntimeOnly 'org.postgresql:postgresql'
