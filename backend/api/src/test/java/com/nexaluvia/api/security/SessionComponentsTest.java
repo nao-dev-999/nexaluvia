@@ -44,6 +44,9 @@ class SessionComponentsTest {
         assertNull(stored.getAuthentication().getCredentials());
         assertEquals(123L, serializer.deserialize(serializer.serialize(123L)));
         assertEquals(1800, serializer.deserialize(serializer.serialize(1800)));
+        assertEquals(java.util.Map.of("creationTime", 123L),
+                serializer.deserialize(serializer.serialize(java.util.Map.of("creationTime", 123L))));
         assertThrows(SerializationException.class, () -> serializer.serialize(new Object()));
+        assertThrows(SerializationException.class, () -> serializer.serialize(java.util.Map.of("x", new Object())));
     }
 }
