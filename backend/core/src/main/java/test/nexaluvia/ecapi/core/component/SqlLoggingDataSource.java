@@ -18,7 +18,7 @@ import org.slf4j.MDC;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 
 /** JDBC execution logging. Wrap each application DataSource before giving it to JPA.
- * SQL text is examined only for its verb and is never emitted. */
+ * Only a masked diagnostic form of application-authored SQL is emitted. */
 public final class SqlLoggingDataSource extends DelegatingDataSource {
     private static final Pattern VERB = Pattern.compile(
             "(?is)^\\s*(?:/\\*.*?\\*/\\s*|--[^\\r\\n]*(?:\\r?\\n|$)\\s*)*(SELECT|INSERT|UPDATE|DELETE)\\b");
@@ -45,13 +45,13 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
                     return switch (method.getName()) {
                         case "prepareStatement", "prepareCall", "createStatement" ->
                                 wrapStatement((Connection) proxy, (Statement) result,
-                                        args != null && args.length > 0 && args[0] instanceof String sql ? verb(sql) : null);
+                                        args != null && args.length > 0 && args[0] instanceof String sql ? details(sql) : null);
                         default -> result;
                     };
                 });
     }
 
-    private Statement wrapStatement(Connection connection, Statement delegate, String preparedVerb) {
+    private Statement wrapStatement(Connection connection, Statement delegate, SqlDetails preparedSql) {
         Class<?> type = delegate instanceof CallableStatement ? CallableStatement.class
                 : delegate instanceof PreparedStatement ? PreparedStatement.class : Statement.class;
         class Handler implements java.lang.reflect.InvocationHandler {
@@ -76,9 +76,9 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
                 }
                 if (!isExecution(name)) return SqlLoggingDataSource.invoke(delegate, method, args);
                 finishPending();
-                String operation = preparedVerb != null ? preparedVerb
-                        : args != null && args.length > 0 && args[0] instanceof String sql ? verb(sql) : null;
-                Execution execution = new Execution(operation);
+                SqlDetails sqlDetails = preparedSql != null ? preparedSql
+                        : args != null && args.length > 0 && args[0] instanceof String sql ? details(sql) : null;
+                Execution execution = new Execution(sqlDetails);
                 Object result;
                 try {
                     result = SqlLoggingDataSource.invoke(delegate, method, args);
@@ -88,10 +88,12 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
                 }
                 execution.executionFinished();
                 if (result instanceof ResultSet rows) {
+                    execution.hasResultSet = true;
                     current = execution;
                     return wrapResult((Statement) proxy, rows);
                 }
                 if (result instanceof Boolean hasRows && hasRows) {
+                    execution.hasResultSet = true;
                     current = execution;
                     return result;
                 }
@@ -121,7 +123,17 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
                             String name = method.getName();
                             if (name.equals("getStatement")) return statement;
                             try {
-                                Object value = SqlLoggingDataSource.invoke(result, method, args);
+                                Object value;
+                                if (name.equals("close")) {
+                                    value = SqlLoggingDataSource.invoke(result, method, args);
+                                } else {
+                                    long fetchStart = System.nanoTime();
+                                    try {
+                                        value = SqlLoggingDataSource.invoke(result, method, args);
+                                    } finally {
+                                        execution.fetchNanos += System.nanoTime() - fetchStart;
+                                    }
+                                }
                                 if (name.equals("next")) {
                                     if (Boolean.TRUE.equals(value)) execution.rows++;
                                     else execution.finish(execution.rows, null);
@@ -155,6 +167,12 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
         };
     }
 
+    private record SqlDetails(String operation, String sql) {}
+
+    private static SqlDetails details(String sql) {
+        return new SqlDetails(verb(sql), SqlLogText.mask(sql));
+    }
+
     private static String verb(String sql) {
         var match = VERB.matcher(sql);
         return match.find() ? match.group(1).toUpperCase(Locale.ROOT) : null;
@@ -182,16 +200,19 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
     }
 
     private static final class Execution {
-        private final String operation;
+        private final SqlDetails sqlDetails;
+        private final Long sqlSequence = SqlLogSequence.next();
         private final String sqlId = MDC.get(RepositorySqlContext.KEY);
         private final IntegrationLog.Context context = IntegrationLog.Context.capture();
         private final long start = System.nanoTime();
         private long elapsedMs = -1;
+        private long fetchNanos;
+        private boolean hasResultSet;
         private long rows;
         private boolean logged;
 
-        private Execution(String operation) {
-            this.operation = operation;
+        private Execution(SqlDetails sqlDetails) {
+            this.sqlDetails = sqlDetails;
         }
 
         void executionFinished() {
@@ -204,12 +225,15 @@ public final class SqlLoggingDataSource extends DelegatingDataSource {
             if (elapsedMs < 0) executionFinished();
             var fields = new LinkedHashMap<String, Object>();
             fields.put("sqlId", sqlId);
-            fields.put("operation", operation);
+            fields.put("sql", sqlDetails == null ? null : sqlDetails.sql());
+            fields.put("sqlSequence", sqlSequence);
+            fields.put("operation", sqlDetails == null ? null : sqlDetails.operation());
             fields.put("rows", count);
             fields.put("result", error == null ? "success" : "failure");
             fields.put("sqlState", error instanceof SQLException sql && sql.getSQLState() != null
                     && sql.getSQLState().matches("[0-9A-Z]{5}") ? sql.getSQLState() : null);
             fields.put("elapsedMs", elapsedMs);
+            fields.put("fetchElapsedMs", hasResultSet ? TimeUnit.NANOSECONDS.toMillis(fetchNanos) : null);
             IntegrationLog.Level level = error != null ? IntegrationLog.Level.ERROR
                     : elapsedMs >= SLOW_MS ? IntegrationLog.Level.WARN : IntegrationLog.Level.INFO;
             IntegrationLog.emit(IntegrationLog.DB_LOGGER, "db", level, context, fields);

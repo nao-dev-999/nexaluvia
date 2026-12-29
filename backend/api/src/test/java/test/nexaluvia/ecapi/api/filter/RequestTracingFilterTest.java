@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import test.nexaluvia.ecapi.core.component.SqlLogSequence;
 
 class RequestTracingFilterTest {
 
@@ -20,8 +21,18 @@ class RequestTracingFilterTest {
         request.addHeader(RequestTracingFilter.HEADER, trace);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        new RequestTracingFilter().doFilter(request, response, (req, res) ->
-                assertEquals(trace, MDC.get("traceId")));
+        new RequestTracingFilter().doFilter(request, response, (req, res) -> {
+            assertEquals(trace, MDC.get("traceId"));
+            assertEquals(1L, SqlLogSequence.next());
+            assertEquals(2L, SqlLogSequence.next());
+        });
+        assertNull(SqlLogSequence.next());
+
+        var second = new MockHttpServletRequest();
+        second.addHeader(RequestTracingFilter.HEADER, trace);
+        new RequestTracingFilter().doFilter(second, new MockHttpServletResponse(), (req, res) ->
+                assertEquals(1L, SqlLogSequence.next()));
+        assertNull(SqlLogSequence.next());
 
         assertEquals(trace, response.getHeader(RequestTracingFilter.HEADER));
         assertNull(MDC.get("traceId"));
@@ -40,8 +51,10 @@ class RequestTracingFilterTest {
                         String traceId = MDC.get("traceId");
                         assertTrue(traceId.matches("[a-z0-9]{32}"));
                         assertEquals(traceId, response.getHeader(RequestTracingFilter.HEADER));
+                        assertEquals(1L, SqlLogSequence.next());
                         throw new ServletException("test");
                     }));
+            assertNull(SqlLogSequence.next());
             assertEquals("prior", MDC.get("traceId"));
             assertEquals("preserved", MDC.get("other"));
         } finally {

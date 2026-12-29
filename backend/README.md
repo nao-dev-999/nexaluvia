@@ -69,9 +69,16 @@ CI は毎回使い捨てのローカルDBを起動し、Flyway の検証、外�
 
 JPA用のDataSourceを `SqlLoggingDataSource` で包み、Spring DataのRepositoryFactoryに
 `RepositorySqlContext` を登録する。現在はカテゴリ取得のPostgreSQL検証でこの構成を使用する。
-通常の実行・取得・更新ではJDBC実行ごとにJSONログを出し、SQL文とパラメータは出さない。
+通常の実行・取得・更新ではJDBC実行ごとにJSONログを出す。
+`sql` はアプリが組み立てた信頼済みSQLの診断用文字列とし、バインド値・文字列/数値/真偽値リテラル・コメントを出さない。
+引用符付き識別子も伏せ字化する。想定外の書式・複文・8,192文字超・曖昧なエスケープを含む場合はnullとする。
+動的な識別子に利用者入力を連結してはならない。PreparedStatementのバッチは共通SQL、StatementのバッチはSQLをnullとする。
+`sqlSequence` は同期HTTPリクエスト単位で1から採番する。実行開始順であり、結果の読み取り順やログ出力順とは異なり得る。
+リクエストの終了/例外時にスコープを復元し、スコープ外はnullとする。非同期・バッチのスコープ連携は後続。
 SELECTの件数はResultSetで実際に読み取った行数であり、途中で閉じた場合は読み取った分のみ。
-SQL実行時間はJDBCのexecute開始から復帰まで。カーソルの後続取得時間は別途考慮が必要。
+SQL実行時間（`elapsedMs`）はJDBCのexecute開始から復帰まで。
+`fetchElapsedMs` は結果を返すResultSetのJDBCメソッド呼び出し（close/getStatementを除く）の経過時間を累計し、
+ミリ秒に変換する。アプリ側の行間の処理/待機は含めず、結果セットがなければnull。WARN閾値は既存のelapsedMsのみで判定する。
 JDBCバッチは実行単位の集計であり、個別SQL単位のログ・複数結果・明示的な想定済み制約違反の分類は後続対応。
 Repositoryの外で実行されたSQLにはsqlIdを付けない。実行時のデータソース構成はAPI接続時に組み込む。
 
