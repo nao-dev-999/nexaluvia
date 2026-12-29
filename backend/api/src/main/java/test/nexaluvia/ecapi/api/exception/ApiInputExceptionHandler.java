@@ -5,8 +5,7 @@ import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.core.JacksonException;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import test.nexaluvia.ecapi.api.config.StructuredApiLog;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -48,7 +47,6 @@ import test.nexaluvia.ecapi.api.filter.RequestTracingFilter;
 /** Common MVC error mapping; security filters use the same response catalog. */
 @RestControllerAdvice
 public class ApiInputExceptionHandler {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ApiInputExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
@@ -231,17 +229,14 @@ public class ApiInputExceptionHandler {
 
     private ResponseEntity<ApiErrorResponse> serverError(
             HttpServletRequest request, ApiErrorCode code, Exception exception) {
-        // Keep the stack frames for diagnostics without logging untrusted messages or causes:
-        // JDBC/validation messages can contain SQL, request values or credentials.
-        var sanitized = new IllegalStateException(exception.getClass().getName());
-        sanitized.setStackTrace(exception.getStackTrace());
-        LOGGER.error("API error {} traceId={}", code.code(), RequestTracingFilter.resolveTraceId(request), sanitized);
+        StructuredApiLog.serverError(getClass().getSimpleName(), code.code(), exception);
         return response(request, code, List.of());
     }
 
     private ResponseEntity<ApiErrorResponse> response(
             HttpServletRequest request, ApiErrorCode code, List<FieldViolation> fields) {
         String traceId = RequestTracingFilter.resolveTraceId(request);
+        ApiErrorResponses.recordCode(request, code);
         return ResponseEntity.status(code.status())
                 .contentType(MediaType.parseMediaType("application/json; charset=utf-8"))
                 .header(RequestTracingFilter.HEADER, traceId)

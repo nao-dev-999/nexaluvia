@@ -23,6 +23,7 @@ public final class FilterErrorResponseWriter {
             throws IOException {
         String traceId = RequestTracingFilter.resolveTraceId(request);
         ApiErrorResponse body = ApiErrorResponses.create(error, traceId, List.of());
+        ApiErrorResponses.recordCode(request, error);
         response.setStatus(error.status());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

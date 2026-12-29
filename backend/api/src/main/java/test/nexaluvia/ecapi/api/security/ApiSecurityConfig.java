@@ -18,6 +18,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import test.nexaluvia.ecapi.api.exception.ApiErrorCode;
 import test.nexaluvia.ecapi.api.exception.FilterErrorResponseWriter;
 import test.nexaluvia.ecapi.api.filter.KnownRouteFilter;
+import test.nexaluvia.ecapi.api.filter.AccessLogFilter;
+import test.nexaluvia.ecapi.api.filter.LoginUserLogFilter;
 import test.nexaluvia.ecapi.api.filter.RequestTracingFilter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -99,6 +101,8 @@ public class ApiSecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 errors.write(request, response, ApiErrorCode.FORBIDDEN)))
                 .addFilterBefore(new KnownRouteFilter(errors), SecurityContextHolderFilter.class)
-                .addFilterBefore(new RequestTracingFilter(), KnownRouteFilter.class);
+                .addFilterBefore(new AccessLogFilter(), KnownRouteFilter.class)
+                .addFilterBefore(new RequestTracingFilter(), AccessLogFilter.class)
+                .addFilterAfter(new LoginUserLogFilter(), SecurityContextHolderFilter.class);
     }
 }
