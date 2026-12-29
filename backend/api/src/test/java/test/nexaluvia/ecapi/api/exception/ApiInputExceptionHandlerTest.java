@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,11 +37,20 @@ class ApiInputExceptionHandlerTest {
         assertEquals(traceId, response.getHeader(RequestTracingFilter.HEADER));
         assertEquals("no-store", response.getHeader("Cache-Control"));
         String body = response.getContentAsString();
-        assertTrue(body.contains("\"code\":\"E-0001\""));
+        assertTrue(body.contains("\"code\":\"E0001\""));
         assertTrue(body.contains("\"name\":\"id\""));
-        assertTrue(body.contains("\"code\":\"V-006\""));
+        assertTrue(body.contains("\"code\":\"V006\""));
         assertTrue(body.contains(traceId));
         assertFalse(body.contains("secret"));
+    }
+
+    @Test
+    void invalidDateReturnsV013WithoutHyphen() throws Exception {
+        MockHttpServletResponse response = mvc.perform(get("/test/date/not-a-date"))
+                .andReturn().getResponse();
+        assertEquals(400, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"code\":\"E0001\""));
+        assertTrue(response.getContentAsString().contains("\"code\":\"V013\""));
     }
 
     @Test
@@ -52,7 +63,7 @@ class ApiInputExceptionHandlerTest {
         String traceId = response.getHeader(RequestTracingFilter.HEADER);
         assertTrue(traceId.matches("[a-z0-9]{32}"));
         String body = response.getContentAsString();
-        assertTrue(body.contains("\"code\":\"E-0001\""));
+        assertTrue(body.contains("\"code\":\"E0001\""));
         assertTrue(body.contains("\"fields\":[]"));
         assertTrue(body.contains(traceId));
     }
@@ -67,6 +78,11 @@ class ApiInputExceptionHandlerTest {
         @GetMapping("/test/{id}")
         long getValue(@PathVariable("id") long id) {
             return id;
+        }
+
+        @GetMapping("/test/date/{date}")
+        String getDate(@PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            return date.toString();
         }
 
         @PostMapping("/test")

@@ -16,6 +16,7 @@ class ApiErrorResponsesTest {
         assertEquals(statuses, java.util.Arrays.stream(ApiErrorCode.values())
                 .map(ApiErrorCode::status).toList());
         for (ApiErrorCode code : ApiErrorCode.values()) {
+            assertTrue(code.code().matches("E[0-9]{4}"));
             ApiErrorResponse response = ApiErrorResponses.create(code, "a".repeat(32), List.of());
             assertEquals(code.code(), response.code());
             assertFalse(response.message().isBlank());
@@ -24,8 +25,16 @@ class ApiErrorResponsesTest {
     }
 
     @Test
+    void messageCatalogContainsExactlyTheDefinedErrorCodes() {
+        var keys = java.util.ResourceBundle.getBundle("api-errors", java.util.Locale.ROOT).keySet();
+        var codes = java.util.Arrays.stream(ApiErrorCode.values())
+                .map(ApiErrorCode::code).collect(java.util.stream.Collectors.toSet());
+        assertEquals(codes, keys);
+    }
+
+    @Test
     void onlyInvalidRequestContainsFieldErrors() {
-        List<FieldViolation> fields = List.of(new FieldViolation("id", "V-006"));
+        List<FieldViolation> fields = List.of(new FieldViolation("id", "V006"));
         assertEquals(fields, ApiErrorResponses.create(
                 ApiErrorCode.INVALID_REQUEST, "a".repeat(32), fields).fields());
         assertTrue(ApiErrorResponses.create(

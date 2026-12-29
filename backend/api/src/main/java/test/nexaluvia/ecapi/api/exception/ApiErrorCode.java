@@ -2,14 +2,14 @@ package test.nexaluvia.ecapi.api.exception;
 
 /** Common API message identifiers and their HTTP status codes. */
 public enum ApiErrorCode {
-    INVALID_REQUEST("E-0001", 400),
-    UNAUTHENTICATED("E-0002", 401),
-    FORBIDDEN("E-0003", 403),
-    NOT_FOUND("E-0004", 404),
-    CONFLICT("E-0005", 409),
-    RATE_LIMITED("E-0006", 429),
-    INTERNAL_ERROR("E-0007", 500),
-    UNAVAILABLE("E-0008", 503);
+    INVALID_REQUEST("E0001", 400),
+    UNAUTHENTICATED("E0002", 401),
+    FORBIDDEN("E0003", 403),
+    NOT_FOUND("E0004", 404),
+    CONFLICT("E0005", 409),
+    RATE_LIMITED("E0006", 429),
+    INTERNAL_ERROR("E0007", 500),
+    UNAVAILABLE("E0008", 503);
 
     private final String code;
     private final int status;
