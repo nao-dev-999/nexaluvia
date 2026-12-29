@@ -31,6 +31,7 @@ class HibpPasswordCheckerTest {
             assertEquals("https", request.getURI().getScheme());
             assertEquals("/range/" + hash.substring(0, 5), request.getURI().getPath());
             assertNull(request.getURI().getQuery());
+            assertEquals("true", request.getHeaders().getFirst("Add-Padding"));
         }).andRespond(withSuccess(hash.substring(5) + ":24\r\n", MediaType.TEXT_PLAIN));
         var checker = new HibpPasswordChecker(builder.build(), new Semaphore(2), Duration.ZERO);
         assertEquals(PasswordCompromiseChecker.Result.COMPROMISED, checker.check(FIXTURE));
@@ -65,6 +66,30 @@ class HibpPasswordCheckerTest {
         assertNull(failure.getCause());
         assertEquals("Password check unavailable", failure.getMessage());
         assertEquals(1, permits.availablePermits());
+        server.verify();
+    }
+
+    @Test
+    void paddingEntryWithZeroCountIsClear() throws Exception {
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1")
+                .digest(FIXTURE.getBytes(StandardCharsets.UTF_8))).toUpperCase(Locale.ROOT);
+        var builder = RestClient.builder().baseUrl("https://api.pwnedpasswords.com");
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(request -> assertEquals(HttpMethod.GET, request.getMethod()))
+                .andRespond(withSuccess(hash.substring(5) + ":0\r\n", MediaType.TEXT_PLAIN));
+        var checker = new HibpPasswordChecker(builder.build(), new Semaphore(2), Duration.ZERO);
+        assertEquals(PasswordCompromiseChecker.Result.CLEAR, checker.check(FIXTURE));
+        server.verify();
+    }
+
+    @Test
+    void malformedResponseIsUnavailable() {
+        var builder = RestClient.builder().baseUrl("https://api.pwnedpasswords.com");
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(request -> assertEquals(HttpMethod.GET, request.getMethod()))
+                .andRespond(withSuccess("invalid-range-response", MediaType.TEXT_PLAIN));
+        var checker = new HibpPasswordChecker(builder.build(), new Semaphore(2), Duration.ZERO);
+        assertThrows(PasswordCompromiseChecker.UnavailableException.class, () -> checker.check(FIXTURE));
         server.verify();
     }
 

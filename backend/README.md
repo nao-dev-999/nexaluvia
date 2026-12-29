@@ -168,8 +168,10 @@ AP0023からは、有効な本人がいない場合に保存ハッシュをnull�
 現行システムの実ハッシュ形式・移行可否はPoC待ち。確認後に対応方式を明示登録する。
 AP0060の未設定管理者は `disabledCredentialHash` を使用し、元のランダム値を返さない。
 
-`HibpPasswordChecker` は Spring Security の HaveIBeenPwnedRestApiPasswordChecker を
-使用し、範囲検索・接続/応答タイムアウト・同時2・空き待ち0.5秒を設定する。
+`HibpPasswordChecker` は Spring RestClient による範囲検索（SHA-1先頭5文字、Add-Padding）と
+接続/応答タイムアウト・同時2・空き待ち0.5秒を設定する。Spring Security 7.1標準の
+HaveIBeenPwnedRestApiPasswordChecker は通信障害をfalseとして扱い例外をログ出力するため、
+設計上のWARN継続・非漏えいの区別を満たすため直接通信アダプターを採用した。
 利用可否の承認が残っているため自動Bean登録せず、実サービス通信は行わない。
 相手に接続できない等の設計済みフォールバックの場合はWARNを記録して登録を継続する。
 入力値・ハッシュ・外部応答はログに出さない。テストではHTTPをモックする。

@@ -1,12 +1,17 @@
 package test.nexaluvia.ecapi.api.security;
 
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.security.web.authentication.password.HaveIBeenPwnedRestApiPasswordChecker;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import test.nexaluvia.ecapi.core.client.PasswordCompromiseChecker;
@@ -14,7 +19,8 @@ import test.nexaluvia.ecapi.core.exception.BusinessException;
 
 /** Explicit opt-in only after the external service is approved. Not an auto-configured bean. */
 public final class HibpPasswordChecker implements PasswordCompromiseChecker {
-    private final HaveIBeenPwnedRestApiPasswordChecker delegate;
+    private static final Pattern RANGE_ENTRY = Pattern.compile("([A-Fa-f0-9]{35}):([0-9]+)");
+    private final RestClient client;
     private final Semaphore permits;
     private final Duration wait;
 
@@ -32,8 +38,7 @@ public final class HibpPasswordChecker implements PasswordCompromiseChecker {
     }
 
     HibpPasswordChecker(RestClient client, Semaphore permits, Duration wait) {
-        this.delegate = new HaveIBeenPwnedRestApiPasswordChecker();
-        this.delegate.setRestClient(Objects.requireNonNull(client));
+        this.client = Objects.requireNonNull(client);
         this.permits = Objects.requireNonNull(permits);
         this.wait = Objects.requireNonNull(wait);
     }
@@ -50,13 +55,43 @@ public final class HibpPasswordChecker implements PasswordCompromiseChecker {
             throw new BusinessException("E0008");
         }
         try {
-            // Spring Security's range-query protocol sends only the five-character SHA-1 prefix.
-            return delegate.check(rawPassword).isCompromised() ? Result.COMPROMISED : Result.CLEAR;
+            String hash = sha1(rawPassword);
+            // Spring Security 7.1's built-in checker logs HTTP exceptions and returns false.
+            // Use RestClient directly to distinguish a clear result from an unavailable service.
+            String response = client.get().uri("/range/{prefix}", hash.substring(0, 5))
+                    .header("Add-Padding", "true").retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (request, result) -> {
+                        throw new UnavailableException();
+                    }).body(String.class);
+            return matchSuffix(response, hash.substring(5));
         } catch (RestClientException communicationFailure) {
             // Never propagate HTTP response bodies, URI or original password into application logs.
             throw new UnavailableException();
         } finally {
             permits.release();
+        }
+    }
+
+    private static Result matchSuffix(String body, String suffix) {
+        if (body == null || body.isBlank()) throw new UnavailableException();
+        boolean compromised = false;
+        for (String line : body.lines().toList()) {
+            var entry = RANGE_ENTRY.matcher(line);
+            if (!entry.matches()) throw new UnavailableException();
+            // Padding entries carry a count of zero and do not represent known leaked passwords.
+            if (entry.group(1).equalsIgnoreCase(suffix) && entry.group(2).chars().anyMatch(c -> c != '0')) {
+                compromised = true;
+            }
+        }
+        return compromised ? Result.COMPROMISED : Result.CLEAR;
+    }
+
+    private static String sha1(String rawPassword) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1")
+                    .digest(rawPassword.getBytes(StandardCharsets.UTF_8))).toUpperCase(Locale.ROOT);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-1 unavailable");
         }
     }
 }
