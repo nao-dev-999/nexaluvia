@@ -1,5 +1,6 @@
 package com.nexaluvia.core.migration;
 
+import static com.nexaluvia.core.constant.MailTemplateCode.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import jakarta.persistence.EntityManagerFactory;

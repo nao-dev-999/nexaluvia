@@ -48,26 +48,26 @@ class SqlLoggingDataSourceTest {
             assertEquals(4, logs.list.size());
             var select = mapper.readTree(logs.list.get(0).getFormattedMessage());
             assertEquals(2, select.get("rows").asInt());
-            assertEquals("SELECT", select.get("operation").asText());
-            assertEquals("SELECT ? FROM generate_series(?, ?)", select.get("sql").asText());
+            assertEquals("SELECT", select.get("operation").asString());
+            assertEquals("SELECT ? FROM generate_series(?, ?)", select.get("sql").asString());
             assertTrue(select.get("fetchElapsedMs").isIntegralNumber());
             assertTrue(select.get("fetchElapsedMs").asLong() >= 0);
             var update = mapper.readTree(logs.list.get(1).getFormattedMessage());
             assertEquals(0, update.get("rows").asInt());
-            assertEquals("UPDATE", update.get("operation").asText());
-            assertEquals("UPDATE ec.categories SET sort_no = ? WHERE ?", update.get("sql").asText());
+            assertEquals("UPDATE", update.get("operation").asString());
+            assertEquals("UPDATE ec.categories SET sort_no = ? WHERE ?", update.get("sql").asString());
             assertTrue(update.get("fetchElapsedMs").isNull());
             var failure = mapper.readTree(logs.list.get(2).getFormattedMessage());
-            assertEquals("failure", failure.get("result").asText());
-            assertEquals("42703", failure.get("sqlState").asText());
-            assertEquals("ERROR", failure.get("level").asText());
+            assertEquals("failure", failure.get("result").asString());
+            assertEquals("42703", failure.get("sqlState").asString());
+            assertEquals("ERROR", failure.get("level").asString());
             assertTrue(failure.get("rows").isNull());
-            assertEquals("SELECT fixture_nonexistent_column", failure.get("sql").asText());
+            assertEquals("SELECT fixture_nonexistent_column", failure.get("sql").asString());
             assertTrue(failure.get("fetchElapsedMs").isNull());
             var slow = mapper.readTree(logs.list.get(3).getFormattedMessage());
-            assertEquals("WARN", slow.get("level").asText());
+            assertEquals("WARN", slow.get("level").asString());
             assertTrue(slow.get("elapsedMs").asLong() >= 1000);
-            assertEquals("SELECT pg_sleep(?)", slow.get("sql").asText());
+            assertEquals("SELECT pg_sleep(?)", slow.get("sql").asString());
             for (int i = 0; i < logs.list.size(); i++) {
                 String message = logs.list.get(i).getFormattedMessage();
                 assertEquals(i + 1, mapper.readTree(message).get("sqlSequence").asLong());
@@ -83,7 +83,7 @@ class SqlLoggingDataSourceTest {
             var partial = mapper.readTree(logs.list.get(4).getFormattedMessage());
             assertEquals(5, partial.get("sqlSequence").asLong());
             assertEquals(1, partial.get("rows").asLong());
-            assertEquals("SELECT ?", partial.get("sql").asText());
+            assertEquals("SELECT ?", partial.get("sql").asString());
             assertFalse(logs.list.get(4).getFormattedMessage().contains("fixture-private"));
         } finally {
             logger.detachAppender(logs);

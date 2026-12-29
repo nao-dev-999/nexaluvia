@@ -1,9 +1,5 @@
 package com.nexaluvia.core.migration;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.List;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -24,6 +20,8 @@ import com.nexaluvia.core.entity.Category;
 import com.nexaluvia.core.repository.CategoryRepository;
 import com.nexaluvia.core.repository.CategoryRow;
 import com.nexaluvia.core.service.CategoryQueryService;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class CategoryRepositoryTest {
 
@@ -86,19 +84,19 @@ class CategoryRepositoryTest {
             var event = logs.list.get(i);
             var log = mapper.readTree(event.getFormattedMessage());
             assertEquals(i + 1, log.get("sqlSequence").asLong());
-            assertTrue(log.get("sql").asText().contains("ec.categories"));
+            assertTrue(log.get("sql").asString().contains("ec.categories"));
             assertTrue(log.get("fetchElapsedMs").isIntegralNumber());
-            assertEquals("db", log.get("logType").asText());
-            assertEquals("CategoryRepository.findAllRows", log.get("sqlId").asText());
-            assertEquals("SELECT", log.get("operation").asText());
-            assertEquals("success", log.get("result").asText());
+            assertEquals("db", log.get("logType").asString());
+            assertEquals("CategoryRepository.findAllRows", log.get("sqlId").asString());
+            assertEquals("SELECT", log.get("operation").asString());
+            assertEquals("success", log.get("result").asString());
             assertEquals(admin.size(), log.get("rows").asInt());
-            assertEquals("AP0003", log.get("apiId").asText());
-            assertEquals("a".repeat(32), log.get("traceId").asText());
+            assertEquals("AP0003", log.get("apiId").asString());
+            assertEquals("a".repeat(32), log.get("traceId").asString());
             assertTrue(log.get("sqlState").isNull());
             assertFalse(event.getFormattedMessage().contains("Test category"));
         }
-        assertEquals(null, MDC.get("sqlId"));
+        assertNull(MDC.get("sqlId"));
     }
 
     private static long insert(Session session, Long parent, boolean active, boolean deleted) {

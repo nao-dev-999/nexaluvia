@@ -1,5 +1,6 @@
 package com.nexaluvia.core.migration;
 
+import static com.nexaluvia.core.service.OperationAuditService.Operation.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ch.qos.logback.classic.Logger;
@@ -163,11 +164,11 @@ class OperationAuditServiceTest {
             });
             assertEquals(1, events.list.size());
             var json = JsonMapper.builder().build().readTree(events.list.getFirst().getFormattedMessage());
-            assertEquals("app", json.get("logType").asText());
-            assertEquals("INFO", json.get("level").asText());
-            assertEquals("AP0050", json.get("apiId").asText());
-            assertEquals("a".repeat(32), json.get("traceId").asText());
-            assertEquals("2701050000001237", json.get("target").asText());
+            assertEquals("app", json.get("logType").asString());
+            assertEquals("INFO", json.get("level").asString());
+            assertEquals("AP0050", json.get("apiId").asString());
+            assertEquals("a".repeat(32), json.get("traceId").asString());
+            assertEquals("2701050000001237", json.get("target").asString());
             assertTrue(json.get("error").isNull());
         } finally {
             MDC.remove("traceId");
