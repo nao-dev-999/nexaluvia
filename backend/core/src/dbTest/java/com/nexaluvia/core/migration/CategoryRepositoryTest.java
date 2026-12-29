@@ -87,7 +87,7 @@ class CategoryRepositoryTest {
             assertTrue(log.get("sql").asString().contains("ec.categories"));
             assertTrue(log.get("fetchElapsedMs").isIntegralNumber());
             assertEquals("db", log.get("logType").asString());
-            assertEquals("CategoryRepository.findAllRows", log.get("sqlId").asString());
+            assertEquals("CategoryRepository.findAll", log.get("sqlId").asString());
             assertEquals("SELECT", log.get("operation").asString());
             assertEquals("success", log.get("result").asString());
             assertEquals(admin.size(), log.get("rows").asInt());
