@@ -9,16 +9,24 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import org.slf4j.MDC;
 import org.springframework.web.filter.OncePerRequestFilter;
 import test.nexaluvia.ecapi.api.config.StructuredApiLog;
 import test.nexaluvia.ecapi.api.exception.ApiErrorCode;
 import test.nexaluvia.ecapi.api.exception.ApiErrorResponses;
 import test.nexaluvia.ecapi.api.security.ApiSecurityRoutes;
+import test.nexaluvia.ecapi.core.component.ApplicationWarningLog;
 
 public final class AccessLogFilter extends OncePerRequestFilter {
     private static final Set<String> METHODS =
             Set.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT");
+
+    private final LongSupplier nanoTime;
+
+    public AccessLogFilter() { this(System::nanoTime); }
+
+    AccessLogFilter(LongSupplier nanoTime) { this.nanoTime = nanoTime; }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -30,7 +38,7 @@ public final class AccessLogFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain chain) throws ServletException, IOException {
-        long start = System.nanoTime();
+        long start = nanoTime.getAsLong();
         var route = ApiSecurityRoutes.all().stream()
                 .filter(candidate -> candidate.matcher().matches(request)).findFirst().orElse(null);
         String previousApiId = MDC.get("apiId");
@@ -49,11 +57,15 @@ public final class AccessLogFilter extends OncePerRequestFilter {
             try {
                 int status = escaped && !response.isCommitted() ? 500 : response.getStatus();
                 String code = ApiErrorResponses.recordedCode(request);
+                long elapsedNanos = nanoTime.getAsLong() - start;
                 StructuredApiLog.access(
                         METHODS.contains(request.getMethod()) ? request.getMethod() : null,
                         route == null ? null : route.path(), status, status >= 400 ? code : null,
                         LoginUserLogFilter.loggedUser(request), clientIp(request.getHeader("X-Client-Ip")),
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+                        TimeUnit.NANOSECONDS.toMillis(elapsedNanos));
+                if (route != null) {
+                    ApplicationWarningLog.responseTime(getClass(), route.apiId(), elapsedNanos);
+                }
             } finally {
                 if (previousApiId == null) MDC.remove("apiId");
                 else MDC.put("apiId", previousApiId);
