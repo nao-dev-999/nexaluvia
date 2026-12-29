@@ -53,7 +53,7 @@ tasks.register('migrateDatabase', JavaExec) {
     group = 'database'
     description = 'Apply and validate Flyway migrations using explicit migration credentials.'
     classpath = sourceSets.migration.runtimeClasspath
-    mainClass = 'test.nexaluvia.ecapi.core.migration.MigrationMain'
+    mainClass = 'com.nexaluvia.core.migration.MigrationMain'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 

@@ -1,0 +1,28 @@
+package com.nexaluvia.core.repository;
+
+import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import com.nexaluvia.core.entity.Admin;
+
+public interface AdminRepository extends Repository<Admin, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select account from Admin account where account.adminId = :id")
+    Optional<Admin> findByIdForUpdate(@Param("id") long id);
+
+    /** Explicit SQL intentionally omits version. Flush pending entity changes first. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE ec.admins
+            SET login_fail_count = :count, locked_until = :until,
+                updated_at = :now, updated_by = :actor
+            WHERE admin_id = :id AND deleted_at IS NULL
+            """, nativeQuery = true)
+    int updateLoginLock(@Param("id") long id, @Param("count") int count,
+            @Param("until") Instant until, @Param("now") Instant now, @Param("actor") String actor);
+}
