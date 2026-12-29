@@ -34,7 +34,7 @@ class ApiErrorResponsesTest {
 
     @Test
     void onlyInvalidRequestContainsFieldErrors() {
-        List<FieldViolation> fields = List.of(new FieldViolation("id", "V006"));
+        List<FieldViolation> fields = List.of(new FieldViolation("id", "V0006"));
         assertEquals(fields, ApiErrorResponses.create(
                 ApiErrorCode.INVALID_REQUEST, "a".repeat(32), fields).fields());
         assertTrue(ApiErrorResponses.create(
