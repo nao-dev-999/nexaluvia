@@ -1,0 +1,2 @@
+rootProject.name = 'nexaluvia-backend'
+include 'core', 'api', 'batch'
