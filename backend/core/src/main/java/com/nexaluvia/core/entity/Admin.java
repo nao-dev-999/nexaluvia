@@ -56,6 +56,14 @@ public class Admin extends AuditedEntity {
     protected Admin() {
     }
 
+    /** Only encrypted ciphertext prepared by TotpService may be persisted. */
+    public void changeMfaSecret(String ciphertext) {
+        if (ciphertext == null || ciphertext.isBlank() || ciphertext.length() > 255) {
+            throw new IllegalArgumentException("Invalid encrypted MFA secret");
+        }
+        mfaSecret = ciphertext;
+    }
+
     /** Caller provides a hash prepared by PasswordService, never a raw password. */
     public void changePasswordHash(String encodedPassword) {
         if (encodedPassword == null || encodedPassword.isBlank() || encodedPassword.length() > 255) {
