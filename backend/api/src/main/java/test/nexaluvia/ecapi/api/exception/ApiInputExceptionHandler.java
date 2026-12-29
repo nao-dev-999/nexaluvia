@@ -19,7 +19,7 @@ import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
-import test.nexaluvia.ecapi.core.exception.BusinessException;
+import com.nexaluvia.core.exception.BusinessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

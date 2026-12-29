@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import test.nexaluvia.ecapi.core.client.PasswordCompromiseChecker;
+import com.nexaluvia.core.client.PasswordCompromiseChecker;
 
 class HibpPasswordCheckerTest {
     private static final String FIXTURE = "FixtureSynthetic42";

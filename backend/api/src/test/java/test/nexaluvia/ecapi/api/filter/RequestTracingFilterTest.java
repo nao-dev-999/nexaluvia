@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import test.nexaluvia.ecapi.core.component.SqlLogSequence;
+import com.nexaluvia.core.component.SqlLogSequence;
 
 class RequestTracingFilterTest {
 

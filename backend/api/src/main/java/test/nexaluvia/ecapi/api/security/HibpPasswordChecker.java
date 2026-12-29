@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import test.nexaluvia.ecapi.core.client.PasswordCompromiseChecker;
-import test.nexaluvia.ecapi.core.exception.BusinessException;
+import com.nexaluvia.core.client.PasswordCompromiseChecker;
+import com.nexaluvia.core.exception.BusinessException;
 
 /** Explicit opt-in only after the external service is approved. Not an auto-configured bean. */
 public final class HibpPasswordChecker implements PasswordCompromiseChecker {

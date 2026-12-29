@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import test.nexaluvia.ecapi.api.filter.RequestTracingFilter;
-import test.nexaluvia.ecapi.core.exception.BusinessException;
-import test.nexaluvia.ecapi.core.exception.ExternalApiException;
+import com.nexaluvia.core.exception.BusinessException;
+import com.nexaluvia.core.exception.ExternalApiException;
 import tools.jackson.databind.json.JsonMapper;
 
 public class ApiExceptionMappingTest {

@@ -2,7 +2,7 @@ package test.nexaluvia.ecapi.api;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import test.nexaluvia.ecapi.core.CoreModule;
+import com.nexaluvia.core.CoreModule;
 
 @SpringBootApplication(scanBasePackageClasses = {ApiApplication.class, CoreModule.class})
 public class ApiApplication {

@@ -1,7 +1,7 @@
 package test.nexaluvia.ecapi.batch;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import test.nexaluvia.ecapi.core.CoreModule;
+import com.nexaluvia.core.CoreModule;
 
 @SpringBootApplication(scanBasePackageClasses = {BatchApplication.class, CoreModule.class})
 public class BatchApplication {

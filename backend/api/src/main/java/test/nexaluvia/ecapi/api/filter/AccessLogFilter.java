@@ -16,7 +16,7 @@ import test.nexaluvia.ecapi.api.config.StructuredApiLog;
 import test.nexaluvia.ecapi.api.exception.ApiErrorCode;
 import test.nexaluvia.ecapi.api.exception.ApiErrorResponses;
 import test.nexaluvia.ecapi.api.security.ApiSecurityRoutes;
-import test.nexaluvia.ecapi.core.component.ApplicationWarningLog;
+import com.nexaluvia.core.component.ApplicationWarningLog;
 
 public final class AccessLogFilter extends OncePerRequestFilter {
     private static final Set<String> METHODS =

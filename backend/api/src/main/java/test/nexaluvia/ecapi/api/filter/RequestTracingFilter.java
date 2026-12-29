@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.web.filter.OncePerRequestFilter;
-import test.nexaluvia.ecapi.core.component.SqlLogSequence;
+import com.nexaluvia.core.component.SqlLogSequence;
 
 /** Created explicitly by the security configuration; never auto-registered as a component. */
 public final class RequestTracingFilter extends OncePerRequestFilter {
