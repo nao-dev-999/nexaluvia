@@ -103,6 +103,7 @@ public class ApiSecurityConfig {
                 .addFilterBefore(new KnownRouteFilter(errors), SecurityContextHolderFilter.class)
                 .addFilterBefore(new AccessLogFilter(), KnownRouteFilter.class)
                 .addFilterBefore(new RequestTracingFilter(), AccessLogFilter.class)
-                .addFilterAfter(new LoginUserLogFilter(), SecurityContextHolderFilter.class);
+                .addFilterAfter(new SessionRealmFilter(errors), SecurityContextHolderFilter.class)
+                .addFilterAfter(new LoginUserLogFilter(), SessionRealmFilter.class);
     }
 }

@@ -13,6 +13,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -29,6 +39,8 @@ jobs:
       - name: Verify Gradle Wrapper
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
       - name: Build and test
+        env:
+          NEXALUVIA_TEST_REDIS: 'true'
         run: ./gradlew --no-daemon clean build
       - name: Verify PostgreSQL migrations
         shell: bash
