@@ -1,4 +1,8 @@
 import importlib.util
+import json
+import os
+import sys
+from unittest.mock import Mock, patch
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -69,6 +73,41 @@ class Operator(unittest.TestCase):
         self.assertEqual(operator.validate({"action": "maintenance", "enabled": True}, cfg), "maintenance")
         with self.assertRaises(ValueError):
             operator.validate({"action": "maintenance", "enabled": True, "host": "other"}, cfg)
+
+    def test_schedule_preserves_target(self):
+        cfg = dict(self.config, schedules={"01":{"name":"test-jn-01","arn":"machine"}},
+                   schedule_group="jobs", schedule_role="role")
+        client = Mock()
+        target = {"Arn":"machine", "RoleArn":"role", "Input":"fixed"}
+        client.get_schedule.return_value = {"Name":"test-jn-01","GroupName":"jobs",
+                                            "ScheduleExpression":"cron(fixed)",
+                                            "FlexibleTimeWindow":{"Mode":"OFF"}, "Target":target,
+                                            "State":"ENABLED"}
+        sdk = Mock()
+        sdk.client.return_value = client
+        with patch.dict(sys.modules, {"boto3": sdk}), patch.dict(os.environ, {"CONFIG":json.dumps(cfg)}):
+            operator.handler({"action":"schedule","jobnet":"01","enabled":False}, None)
+            request = client.update_schedule.call_args.kwargs
+            self.assertEqual(request["Target"], target)
+            self.assertEqual(request["State"], "DISABLED")
+            client.update_schedule.reset_mock()
+            target["Arn"] = "unapproved"
+            with self.assertRaises(ValueError):
+                operator.handler({"action":"schedule","jobnet":"01","enabled":True}, None)
+            client.update_schedule.assert_not_called()
+
+    def test_maintenance_preserves_rules_and_order(self):
+        cfg = dict(self.config, maintenance={"api":{"arn":"api","host":"api.example.com"},
+                                             "www":{"arn":"www","host":"www.example.com"}})
+        sdk = Mock()
+        client = sdk.client.return_value
+        with patch.dict(sys.modules, {"boto3":sdk}), patch.dict(os.environ, {"CONFIG":json.dumps(cfg)}):
+            operator.handler({"action":"maintenance","enabled":True}, None)
+            self.assertEqual([c.kwargs["RuleArn"] for c in client.modify_rule.call_args_list], ["api","www"])
+            client.modify_rule.reset_mock()
+            operator.handler({"action":"maintenance","enabled":False}, None)
+            self.assertEqual([c.kwargs["RuleArn"] for c in client.modify_rule.call_args_list], ["www","api"])
+            self.assertEqual(client.modify_rule.call_args.kwargs["Conditions"][0]["HostHeaderConfig"]["Values"], ["maintenance-disabled.invalid"])
 
     def test_retry(self):
         req = {"action": "retry", "jobs": ["BT0016"], "target_date": "2026-01-05",

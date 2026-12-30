@@ -34,10 +34,10 @@ resource "aws_iam_role_policy" "operator_control" {
       { Effect = "Allow", Action = ["elasticloadbalancing:ModifyRule"], Resource = [for v in aws_lb_listener_rule.maintenance : v.arn] },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.operator_control[0].arn}:*" }
       ], [for statement in [
-      { Effect = "Allow", Action = ["scheduler:GetSchedule", "scheduler:UpdateSchedule"], Resource = [for v in aws_scheduler_schedule.job : v.arn] },
-      { Effect = "Allow", Action = "iam:PassRole", Resource = try(aws_iam_role.job_scheduler[0].arn, ""), Condition = { StringEquals = { "iam:PassedToService" = "scheduler.amazonaws.com" } } }
-      ] : statement if length(local.job_schedules) > 0], [for statement in [
-      { Effect = "Allow", Action = "states:StartExecution", Resource = try(aws_sfn_state_machine.jobnet["90"].arn, "") }
+        { Effect = "Allow", Action = ["scheduler:GetSchedule", "scheduler:UpdateSchedule"], Resource = [for v in aws_scheduler_schedule.job : v.arn] },
+        { Effect = "Allow", Action = "iam:PassRole", Resource = try(aws_iam_role.job_scheduler[0].arn, ""), Condition = { StringEquals = { "iam:PassedToService" = "scheduler.amazonaws.com" } } }
+        ] : statement if length(local.job_schedules) > 0], [for statement in [
+        { Effect = "Allow", Action = "states:StartExecution", Resource = try(aws_sfn_state_machine.jobnet["90"].arn, "") }
     ] : statement if contains(local.job_workflows, "90")])
   })
 }
@@ -55,11 +55,13 @@ resource "aws_lambda_function" "operator_control" {
   environment {
     variables = {
       CONFIG = jsonencode({
-        cluster     = aws_ecs_cluster.main.arn
-        services    = { for k in keys(local.services) : k => [var.config.task_count, k == "api" ? var.config.api_max : var.config.www_max] }
-        schedules   = { for k, v in aws_scheduler_schedule.job : k => { name = v.name, group = v.group_name, arn = aws_sfn_state_machine.jobnet[k].arn, role = aws_iam_role.job_scheduler[0].arn } }
-        manual      = try(aws_sfn_state_machine.jobnet["90"].arn, null)
-        maintenance = { for k, v in aws_lb_listener_rule.maintenance : k => { arn = v.arn, host = var.hosts[k] } }
+        cluster        = aws_ecs_cluster.main.arn
+        services       = { for k in keys(local.services) : k => [var.config.task_count, k == "api" ? var.config.api_max : var.config.www_max] }
+        schedules      = { for k, v in aws_scheduler_schedule.job : k => { name = v.name, arn = aws_sfn_state_machine.jobnet[k].arn } }
+        schedule_group = try(aws_scheduler_schedule_group.job[0].name, null)
+        schedule_role  = try(aws_iam_role.job_scheduler[0].arn, null)
+        manual         = try(aws_sfn_state_machine.jobnet["90"].arn, null)
+        maintenance    = { for k, v in aws_lb_listener_rule.maintenance : k => { arn = v.arn, host = var.hosts[k] } }
       })
     }
   }

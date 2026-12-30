@@ -60,9 +60,9 @@ def handler(event, _context):
     elif action == "schedule":
         client = boto3.client("scheduler")
         spec = config["schedules"][event["jobnet"]]
-        state = client.get_schedule(Name=spec["name"], GroupName=spec["group"])
+        state = client.get_schedule(Name=spec["name"], GroupName=config["schedule_group"])
         # Refuse to act if someone modified the deployed target or role.
-        if state["Target"]["Arn"] != spec["arn"] or state["Target"]["RoleArn"] != spec["role"]:
+        if state["Target"]["Arn"] != spec["arn"] or state["Target"]["RoleArn"] != config["schedule_role"]:
             raise ValueError("Unexpected schedule target")
         fields = {"Name", "GroupName", "ScheduleExpression", "ScheduleExpressionTimezone",
                   "FlexibleTimeWindow", "Target", "Description", "StartDate", "EndDate",
