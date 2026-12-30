@@ -12,9 +12,9 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
-  runtime_db_secret_arns = try(data.terraform_remote_state.base.outputs.runtime_db_secret_arns, {})
-  enable_operator_control = var.enable_operator_control
-  enable_work_exec = var.enable_work_exec
+  runtime_db_secret_arns      = try(data.terraform_remote_state.base.outputs.runtime_db_secret_arns, {})
+  enable_operator_control     = var.enable_operator_control
+  enable_work_exec            = var.enable_work_exec
   enable_security_events      = var.enable_security_events
   synthetics                  = var.synthetics
   enable_business_metrics     = var.enable_business_metrics
@@ -140,13 +140,13 @@ variable "browser_error_threshold" {
 
 variable "synthetics" {
   type = object({
-    enabled      = optional(bool, false)
+    enabled           = optional(bool, false)
     singapore_enabled = optional(bool, false)
-    top_text     = optional(string, "")
-    product_path = optional(string, "")
-    product_text = optional(string, "")
-    admin_text   = optional(string, "")
-    runtime      = optional(string, "syn-nodejs-5.4")
+    top_text          = optional(string, "")
+    product_path      = optional(string, "")
+    product_text      = optional(string, "")
+    admin_text        = optional(string, "")
+    runtime           = optional(string, "syn-nodejs-5.4")
   })
   default = {}
 }
@@ -157,13 +157,13 @@ variable "enable_security_events" {
 }
 
 variable "enable_operator_control" {
-  type = bool
+  type    = bool
   default = false
 }
 output "operator_control_arn" { value = module.app.operator_control_arn }
 
 variable "enable_work_exec" {
-  type = bool
+  type    = bool
   default = false
 }
 output "work_exec" { value = module.app.work_exec }

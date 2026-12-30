@@ -139,7 +139,7 @@ variable "operator_access" {
     identity_center_region       = optional(string, "ap-northeast-1")
     identity_center_groups       = optional(map(string), {})
     approved_infra_policy_arn    = optional(string)
-    approved_drift_policy_arn = optional(string)
+    approved_drift_policy_arn    = optional(string)
     oidc_provider_arn            = optional(string)
     enable_release_roles         = optional(bool, false)
     db_operator_secret_arns      = optional(set(string), [])
@@ -154,29 +154,29 @@ module "access" {
   identity_center_region       = var.operator_access.identity_center_region
   identity_center_groups       = var.operator_access.identity_center_groups
   approved_infra_policy_arn    = var.operator_access.approved_infra_policy_arn
-  approved_drift_policy_arn = var.operator_access.approved_drift_policy_arn
+  approved_drift_policy_arn    = var.operator_access.approved_drift_policy_arn
   oidc_provider_arn            = var.operator_access.oidc_provider_arn
   enable_release_roles         = var.operator_access.enable_release_roles
   db_operator_secret_arns      = var.operator_access.db_operator_secret_arns
-  data_key_arn = module.keys.keys.data
+  data_key_arn                 = module.keys.keys.data
 }
 output "release_role_arns" { value = module.access.release_role_arns }
 
 variable "cost_monitor" {
   type = object({
-    anomaly_enabled = optional(bool, false)
+    anomaly_enabled    = optional(bool, false)
     monthly_budget_usd = optional(number)
-    emails = optional(set(string), [])
+    emails             = optional(set(string), [])
   })
   default = {}
 }
 module "cost" {
-  source = "../../../modules/cost"
-  providers = { aws = aws.global }
-  environment = local.environment
-  anomaly_enabled = var.cost_monitor.anomaly_enabled
+  source             = "../../../modules/cost"
+  providers          = { aws = aws.global }
+  environment        = local.environment
+  anomaly_enabled    = var.cost_monitor.anomaly_enabled
   monthly_budget_usd = var.cost_monitor.monthly_budget_usd
-  emails = var.cost_monitor.emails
+  emails             = var.cost_monitor.emails
 }
 
 output "drift_role_arn" { value = module.access.drift_role_arn }

@@ -64,6 +64,12 @@ class Operator(unittest.TestCase):
         with self.assertRaises(ValueError):
             operator.validate({"action": "schedule", "jobnet": "01", "enabled": False, "target": "other"}, self.config)
 
+    def test_maintenance(self):
+        cfg = dict(self.config, maintenance={"api": {}, "www": {}})
+        self.assertEqual(operator.validate({"action": "maintenance", "enabled": True}, cfg), "maintenance")
+        with self.assertRaises(ValueError):
+            operator.validate({"action": "maintenance", "enabled": True, "host": "other"}, cfg)
+
     def test_retry(self):
         req = {"action": "retry", "jobs": ["BT0016"], "target_date": "2026-01-05",
                "request_id": "12345678-1234-1234-1234-123456789012"}

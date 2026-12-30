@@ -71,7 +71,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 
 ## 運用・残差分の追加実装（第3段階）
 
-- `enable_operator_control`: ec-ops の直接 ECS/Scheduler/Step Functions 更新および PassRole を明示拒否し、環境専用 Lambda の呼出しに限定した。Lambda は `scale`（profile の最小〜最大台数）、`schedule`（既存ターゲットとロールを照合した上で有効/無効だけ変更）、`retry`（許可済み BT リスト、対象日、UUID のみ）を処理する。BT0016 は既存の二者承認を経由する。台数変更は一時操作で Auto Scaling が再調整する場合がある。CloudTrail Lambda データイベントは運用監査で追加確認する。
+- `enable_operator_control`: ec-ops の直接 ECS/Scheduler/Step Functions 更新および PassRole を明示拒否し、環境専用 Lambda の呼出しに限定した。Lambda は `scale`（profile の最小〜最大台数）、`schedule`（既存ターゲットとロールを照合した上で有効/無効だけ変更）、`retry`（許可済み BT リスト、対象日、UUID のみ）を処理する。BT0016 は既存の二者承認を経由する。台数変更は一時操作で Auto Scaling が再調整する場合がある。CloudTrail Lambdaデータイベントをoperator-controlに限定して追加。`maintenance`は固定のALBルールを選択しwww/APIだけ503に切替、決済webhookと管理画面は維持する。API先に停止、www先に復旧し、部分失敗は同じ状態への再操作で回復可能。Redisによる画面側のメンテナンス、社内IPのみの事前確認、切替中のCloudFrontキャッシュ動作は別途実機確認。
 - `cost_monitor`（dev/prod base）: アカウント単位 AWS Cost Anomaly Detection の日次メール、想定費用比の50%超過を基準とする閾値、AWS Budgets の80/100%通知を定義。予算額・メールは入力値（USD）、初期無効。Budget API の比較条件は GREATER_THAN（境界ちょうどではない）。既存 AWS Services モニター/予算は事前importし、payer/linked account権限・利用可能性を確認する。
 - Terraformドリフト: 毎日05:15 JSTのGitHub Actionsを追加。main限定、リポジトリ変数 `TERRAFORM_DRIFT_ENABLED=true`、各環境の保護された `<env>-drift` Environment、変数 `DRIFT_ROLE_ARN`、秘密 `TFVARS_BASE/DATA/APP`（rootごとのJSON）が必要。`operator_access.approved_drift_policy_arn` は管理者が審査した読み取り専用の環境別customer-managed policyを指定する。OIDCと一時ファイルを使用し、planの出力・state・秘密を公開しない。exit 2は差分、exit 1は検査失敗。lockを取得しないためapply時間帯と重ねないこと。GitHub通知を使う。SNS連携は別途通知運用を設定する。
 - Singapore: prodの `synthetics.singapore_enabled=true` でtop/productを東京と別に1分間隔、3/3のアラームで監視する。Singapore専用S3/KMS/SNS（31日）を作る。adminは東京VPC限定。メールは両リージョンで購読承認が必要。
@@ -83,5 +83,5 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 
 ### 現時点で残るもの
 - 各環境のAWS plan/apply/結合試験、正式ドメイン/商品/通知先/予算/認証情報、Identity Center/SCP/緊急ユーザーの組織管理、電話サービスに特有の抑制・全監視の重要度と集約の完全な照合。
-- メンテナンス時のRedis/ALB切替・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
+- メンテナンス時のRedis切替・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
 - API DBコネクションプールのSecret再取得、ログイン・ブラウザ・注文・メール送信・外部ファイル等の業務イベントは対応する業務機能の実装と合わせて検証する。BT0018以外の業務バッチ及び共通Spring Batch基盤は別WBS。本PRで全業務処理が稼働することは意味しない。

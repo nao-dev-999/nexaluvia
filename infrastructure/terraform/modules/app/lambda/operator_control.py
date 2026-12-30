@@ -18,6 +18,7 @@ def validate(event, config):
         "scale": {"action", "service", "count"},
         "schedule": {"action", "jobnet", "enabled"},
         "retry": {"action", "jobs", "target_date", "request_id"},
+        "maintenance": {"action", "enabled"},
     }
     if action not in schemas or set(event) != schemas[action]:
         raise ValueError("Unknown action or unexpected fields")
@@ -29,6 +30,9 @@ def validate(event, config):
     elif action == "schedule":
         if event["jobnet"] not in config["schedules"] or type(event["enabled"]) is not bool:
             raise ValueError("Invalid jobnet or state")
+    elif action == "maintenance":
+        if not config.get("maintenance") or type(event["enabled"]) is not bool:
+            raise ValueError("Invalid maintenance state")
     else:
         jobs = event["jobs"]
         if not config.get("manual") or not isinstance(jobs, list) or not jobs:
@@ -66,6 +70,17 @@ def handler(event, _context):
         request = {k: v for k, v in state.items() if k in fields}
         request["State"] = "ENABLED" if event["enabled"] else "DISABLED"
         client.update_schedule(**request)
+    elif action == "maintenance":
+        client = boto3.client("elbv2")
+        # API first when enabling; front first when disabling. A partial failure is
+        # safely retryable with the same desired value. The payment webhook is untouched.
+        order = ("api", "www") if event["enabled"] else ("www", "api")
+        for service in order:
+            rule = config["maintenance"][service]
+            host = rule["host"] if event["enabled"] else "maintenance-disabled.invalid"
+            client.modify_rule(RuleArn=rule["arn"], Conditions=[{
+                "Field": "host-header", "HostHeaderConfig": {"Values": [host]}
+            }])
     else:
         # The manual state machine still enforces distinct approvers for BT0016.
         response = boto3.client("stepfunctions").start_execution(

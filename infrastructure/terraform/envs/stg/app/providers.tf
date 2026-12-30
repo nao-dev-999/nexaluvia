@@ -46,8 +46,8 @@ module "profile" {
 }
 
 provider "aws" {
-  alias = "singapore"
-  region = "ap-southeast-1"
+  alias               = "singapore"
+  region              = "ap-southeast-1"
   allowed_account_ids = [var.account_id]
   default_tags { tags = local.tags }
 }

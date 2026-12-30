@@ -29,7 +29,7 @@ resource "aws_ecs_task_definition" "job" {
     user                   = "1000"
     essential              = true
     readonlyRootFilesystem = !(each.key == "work" && local.work_exec_enabled)
-    linuxParameters = each.key == "work" && local.work_exec_enabled ? { initProcessEnabled = true } : null
+    linuxParameters        = each.key == "work" && local.work_exec_enabled ? { initProcessEnabled = true } : null
     stopTimeout            = 120
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
     environment = concat([
@@ -45,7 +45,7 @@ resource "aws_ecs_task_definition" "job" {
   }], try(local.router_definitions[each.key], [])))
   lifecycle {
     precondition {
-      condition = each.key != "work" || length(lookup(var.secret_arns, "work", {})) == 0
+      condition     = each.key != "work" || length(lookup(var.secret_arns, "work", {})) == 0
       error_message = "Work tasks use individual operator database credentials, never injected shared secrets."
     }
     precondition {
@@ -58,7 +58,7 @@ output "job_task_definition_arns" { value = { for k, v in aws_ecs_task_definitio
 
 
 variable "enable_work_exec" {
-  type = bool
+  type    = bool
   default = false
 }
 locals {
@@ -66,14 +66,14 @@ locals {
 }
 output "work_exec" {
   value = local.work_exec_enabled ? {
-    cluster = aws_ecs_cluster.main.arn
+    cluster         = aws_ecs_cluster.main.arn
     task_definition = aws_ecs_task_definition.job["work"].arn
-    subnets = var.network.subnets.app
-    security_group = var.network.sg_ids.work
+    subnets         = var.network.subnets.app
+    security_group  = var.network.sg_ids.work
   } : null
 }
 
 variable "runtime_db_secret_arns" {
-  type = map(string)
+  type    = map(string)
   default = {}
 }

@@ -149,10 +149,10 @@ resource "aws_ecs_cluster" "main" {
     content {
       execute_command_configuration {
         kms_key_id = var.data_key_arn
-        logging = "OVERRIDE"
+        logging    = "OVERRIDE"
         log_configuration {
           cloud_watch_encryption_enabled = true
-          cloud_watch_log_group_name = "/ec/${var.environment}/work/app"
+          cloud_watch_log_group_name     = "/ec/${var.environment}/work/app"
         }
       }
     }

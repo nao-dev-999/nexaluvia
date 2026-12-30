@@ -55,7 +55,7 @@ locals {
   audit = [
     { Effect = "Allow", Action = ["cloudtrail:DescribeTrails", "cloudtrail:GetTrailStatus", "cloudtrail:LookupEvents", "config:Describe*", "guardduty:Get*", "guardduty:List*", "iam:Get*", "iam:List*", "sso:List*", "sso:Describe*"], Resource = "*" }
   ]
-  statements = { view = local.view, ops = concat(local.view, local.ops), infra = concat(local.view, [{ Effect = "Deny", Action = ["iam:CreateUser", "iam:DeleteUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors", "config:StopConfigurationRecorder", "guardduty:DeleteDetector", "guardduty:UpdateDetector"], Resource = "*" }]), db = concat(local.view, var.environment == "prod" ? [local.db[0], local.db[3], local.db[4]] : [local.db[3]], length(var.db_operator_secret_arns) > 0 ? [local.db[1], local.db[2]] : []), audit = concat(local.view, local.audit) }
+  statements = { view = local.view, ops = concat(local.view, local.ops), infra = concat(local.view, [{ Effect = "Deny", Action = ["iam:CreateUser", "iam:DeleteUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors", "config:StopConfigurationRecorder", "guardduty:DeleteDetector", "guardduty:UpdateDetector"], Resource = "*" }]), db = concat(local.view, [for i, statement in local.db : statement if i == 3 || (var.environment == "prod" && contains([0, 4], i)) || (length(var.db_operator_secret_arns) > 0 && contains([1, 2], i))]), audit = concat(local.view, local.audit) }
 }
 resource "aws_ssoadmin_permission_set" "main" {
   region           = var.identity_center_region
@@ -141,41 +141,41 @@ resource "aws_iam_role_policy" "deploy" {
 output "release_role_arns" { value = { for k, v in aws_iam_role.release : k => v.arn } }
 
 variable "approved_drift_policy_arn" {
-  type = string
+  type    = string
   default = null
 }
 resource "aws_iam_role" "drift" {
   count = var.approved_drift_policy_arn == null ? 0 : 1
-  name = "${local.name}-github-drift"
+  name  = "${local.name}-github-drift"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow", Principal = {Federated = var.oidc_provider_arn}, Action = "sts:AssumeRoleWithWebIdentity"
-      Condition = {StringEquals = {
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-drift"
-      }}
+      } }
     }]
   })
   lifecycle {
     precondition {
-      condition = var.oidc_provider_arn != null && startswith(var.approved_drift_policy_arn, "arn:aws:iam::${var.account_id}:policy/")
+      condition     = var.oidc_provider_arn != null && startswith(var.approved_drift_policy_arn, "arn:aws:iam::${var.account_id}:policy/")
       error_message = "Provide an approved account-specific read-only policy and OIDC provider."
     }
   }
 }
 resource "aws_iam_role_policy_attachment" "drift" {
-  count = var.approved_drift_policy_arn == null ? 0 : 1
-  role = aws_iam_role.drift[0].name
+  count      = var.approved_drift_policy_arn == null ? 0 : 1
+  role       = aws_iam_role.drift[0].name
   policy_arn = var.approved_drift_policy_arn
 }
 # Defense in depth against inadvertent attachment of broad administrator policies.
 resource "aws_iam_role_policy" "drift_guard" {
   count = var.approved_drift_policy_arn == null ? 0 : 1
-  role = aws_iam_role.drift[0].name
+  role  = aws_iam_role.drift[0].name
   policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{Effect = "Deny", Action = ["iam:PassRole", "sts:AssumeRole", "secretsmanager:GetSecretValue", "s3:PutObject", "s3:DeleteObject*", "lambda:InvokeFunction", "ecs:RunTask", "ecs:ExecuteCommand", "states:StartExecution", "ssm:StartSession"], Resource = "*"}]
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Deny", Action = ["iam:PassRole", "sts:AssumeRole", "secretsmanager:GetSecretValue", "s3:PutObject", "s3:DeleteObject*", "lambda:InvokeFunction", "ecs:RunTask", "ecs:ExecuteCommand", "states:StartExecution", "ssm:StartSession"], Resource = "*" }]
   })
 }
 output "drift_role_arn" { value = try(aws_iam_role.drift[0].arn, null) }

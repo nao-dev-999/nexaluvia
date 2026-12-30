@@ -69,14 +69,18 @@ resource "aws_cloudtrail" "audit" {
   enable_log_file_validation    = true
   enable_logging                = true
   event_selector {
-    read_write_type = "All"
+    read_write_type           = "All"
     include_management_events = true
     data_resource {
-      type = "AWS::S3::Object"
-      values = flatten([for env in (var.environment == "prod" ? ["prod"] : ["dev", "test", "stg"]) : [for bucket in ["files", "archive", "oplogs"] : "arn:aws:s3:::${var.bucket_prefix}-${env}-${bucket}/"]])
+      type   = "AWS::S3::Object"
+      values = flatten([for env in(var.environment == "prod" ? ["prod"] : ["dev", "test", "stg"]) : [for bucket in ["files", "archive", "oplogs"] : "arn:aws:s3:::${var.bucket_prefix}-${env}-${bucket}/"]])
+    }
+    data_resource {
+      type   = "AWS::Lambda::Function"
+      values = [for env in(var.environment == "prod" ? ["prod"] : ["dev", "test", "stg"]) : "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:ec-${env}-operator-control"]
     }
   }
-  depends_on                    = [aws_s3_bucket_policy.audit, aws_s3_bucket_server_side_encryption_configuration.audit, aws_s3_bucket_ownership_controls.audit]
+  depends_on = [aws_s3_bucket_policy.audit, aws_s3_bucket_server_side_encryption_configuration.audit, aws_s3_bucket_ownership_controls.audit]
 }
 resource "aws_guardduty_detector" "main" {
   enable                       = true

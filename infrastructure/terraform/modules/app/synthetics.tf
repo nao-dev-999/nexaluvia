@@ -1,12 +1,12 @@
 variable "synthetics" {
   type = object({
-    enabled      = optional(bool, false)
+    enabled           = optional(bool, false)
     singapore_enabled = optional(bool, false)
-    top_text     = optional(string, "")
-    product_path = optional(string, "")
-    product_text = optional(string, "")
-    admin_text   = optional(string, "")
-    runtime      = optional(string, "syn-nodejs-5.4")
+    top_text          = optional(string, "")
+    product_path      = optional(string, "")
+    product_text      = optional(string, "")
+    admin_text        = optional(string, "")
+    runtime           = optional(string, "syn-nodejs-5.4")
   })
   default = {}
   validation {

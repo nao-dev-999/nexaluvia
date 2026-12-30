@@ -52,6 +52,19 @@ resource "aws_s3_bucket_lifecycle_configuration" "main" {
     }
   }
   dynamic "rule" {
+    for_each = each.key == "oplogs" ? [1] : []
+    content {
+      id     = "operation-noncurrent"
+      status = "Enabled"
+      filter { prefix = "operation/" }
+      noncurrent_version_transition {
+        noncurrent_days = 365
+        storage_class   = "DEEP_ARCHIVE"
+      }
+      noncurrent_version_expiration { noncurrent_days = 1826 }
+    }
+  }
+  dynamic "rule" {
     for_each = each.key == "alb-logs" ? [30] : (each.key == "waf-logs" ? [365] : [])
     content {
       id     = "log-retention"
