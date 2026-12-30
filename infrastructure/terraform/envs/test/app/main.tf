@@ -1,4 +1,3 @@
-variable "certificate_arn" { type = string }
 variable "hosts" { type = map(string) }
 variable "office_cidrs" {
   type = set(string)
@@ -13,12 +12,22 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
+  publish_dns = var.publish_dns
+  enable_shutdown_schedule = var.enable_shutdown_schedule
+  database_cluster_identifier = "ec-${local.environment}"
+  alert_emails = var.alert_emails
+  providers = { aws = aws, aws.global = aws.global }
+  public_zone_id = var.public_zone_id
+  account_id = var.account_id
+  bucket_names = data.terraform_remote_state.data.outputs.bucket_names
+  viewer_cidrs = var.viewer_cidrs
+  webhook_cidrs = var.webhook_cidrs
+  waf_block = var.waf_block
   source              = "../../../modules/app"
   environment         = local.environment
   config              = module.profile.config
   network             = data.terraform_remote_state.base.outputs.network
   endpoints           = data.terraform_remote_state.data.outputs.endpoints
-  certificate_arn     = var.certificate_arn
   hosts               = var.hosts
   office_cidrs        = var.office_cidrs
   images              = var.images
@@ -29,3 +38,35 @@ module "app" {
 output "alb_arn" { value = module.app.alb_arn }
 output "alb_dns_name" { value = module.app.alb_dns_name }
 output "cluster_name" { value = module.app.cluster_name }
+
+variable "public_zone_id" { type = string }
+variable "viewer_cidrs" {
+  type = set(string)
+  default = []
+}
+variable "webhook_cidrs" {
+  type = set(string)
+  default = []
+}
+variable "waf_block" {
+  type = bool
+  default = false
+}
+output "distribution_arn" { value = module.app.distribution_arn }
+output "distribution_id" { value = module.app.distribution_id }
+
+variable "alert_emails" {
+  type = set(string)
+  default = []
+}
+
+variable "enable_shutdown_schedule" {
+  type = bool
+  default = false
+}
+output "job_task_definition_arns" { value = module.app.job_task_definition_arns }
+
+variable "publish_dns" {
+  type = bool
+  default = false
+}

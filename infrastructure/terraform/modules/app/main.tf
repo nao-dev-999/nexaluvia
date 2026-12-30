@@ -2,8 +2,13 @@ variable "environment" { type = string }
 variable "config" { type = any }
 variable "network" { type = any }
 variable "endpoints" { type = any }
-variable "certificate_arn" { type = string }
-variable "hosts" { type = map(string) }
+variable "hosts" {
+  type = map(string)
+  validation {
+    condition = toset(keys(var.hosts)) == toset(["www", "admin", "api"]) && length(distinct(values(var.hosts))) == 3 && alltrue([for h in values(var.hosts) : can(regex("^[A-Za-z0-9.-]+[.][A-Za-z]{2,}$", h)) && !endswith(h, ".test") && !endswith(h, ".example")])
+    error_message = "Provide three distinct owned DNS names for www, admin, api; test placeholders cannot be deployed."
+  }
+}
 variable "office_cidrs" { type = set(string) }
 variable "images" {
   type = map(string)
@@ -23,7 +28,7 @@ locals {
   services = {
     www   = { port = 3000, cpu = var.config.www_cpu, memory = var.config.www_cpu * 2, health = "/health" }
     admin = { port = 3000, cpu = var.config.www_cpu, memory = var.config.www_cpu * 2, health = "/health" }
-    api   = { port = 8080, cpu = var.config.api_cpu, memory = var.config.api_cpu * 2, health = "/actuator/health" }
+    api   = { port = 8080, cpu = var.config.api_cpu, memory = var.config.api_cpu * 2, health = "/health" }
   }
 }
 resource "aws_lb" "main" {
@@ -34,15 +39,23 @@ resource "aws_lb" "main" {
   subnets                    = var.network.subnets.entry
   drop_invalid_header_fields = true
   enable_deletion_protection = var.config.deletion_protection
+  access_logs {
+    bucket = var.bucket_names["alb-logs"]
+    enabled = true
+  }
 }
 resource "aws_lb_target_group" "main" {
-  for_each    = local.services
+  for_each    = merge(local.services, { webhook = local.services.api })
   name        = "${local.name}-${each.key}"
   port        = each.value.port
   protocol    = "HTTP"
   target_type = "ip"
   vpc_id      = var.network.vpc_id
+  deregistration_delay = 30
   health_check {
+    interval = 10
+    healthy_threshold = 2
+    unhealthy_threshold = 3
     path    = each.value.health
     matcher = "200"
   }
@@ -53,7 +66,7 @@ resource "aws_lb_listener" "main" {
   port              = tonumber(each.key)
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = var.certificate_arn
+  certificate_arn   = aws_acm_certificate_validation.alb.certificate_arn
   default_action {
     type = "fixed-response"
     fixed_response {
@@ -67,8 +80,20 @@ resource "aws_lb_listener_rule" "www" {
   listener_arn = aws_lb_listener.main["443"].arn
   priority     = 10
   action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.main["www"].arn
+    type = "forward"
+    forward {
+      target_group {
+        arn = aws_lb_target_group.main["www"].arn
+        weight = 100
+      }
+      dynamic "target_group" {
+        for_each = var.environment == "dev" ? [] : [1]
+        content {
+          arn = aws_lb_target_group.alternate["www"].arn
+          weight = 0
+        }
+      }
+    }
   }
   condition {
     host_header { values = [var.hosts["www"]] }
@@ -76,6 +101,7 @@ resource "aws_lb_listener_rule" "www" {
   condition {
     source_ip { values = var.network.entry_cidrs }
   }
+  lifecycle { ignore_changes = [action] }
 }
 resource "aws_lb_listener_rule" "admin" {
   count        = length(var.office_cidrs) > 0 ? 1 : 0
@@ -96,12 +122,25 @@ resource "aws_lb_listener_rule" "api" {
   listener_arn = aws_lb_listener.main["8443"].arn
   priority     = 10
   action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.main["api"].arn
+    type = "forward"
+    forward {
+      target_group {
+        arn = aws_lb_target_group.main["api"].arn
+        weight = 100
+      }
+      dynamic "target_group" {
+        for_each = var.environment == "dev" ? [] : [1]
+        content {
+          arn = aws_lb_target_group.alternate["api"].arn
+          weight = 0
+        }
+      }
+    }
   }
   condition {
     host_header { values = [var.hosts["api"]] }
   }
+  lifecycle { ignore_changes = [action] }
 }
 resource "aws_ecs_cluster" "main" {
   name = local.name
@@ -133,6 +172,7 @@ resource "aws_ecs_task_definition" "main" {
     name                   = each.key
     image                  = var.images[each.key]
     essential              = true
+    stopTimeout = each.key == "api" ? 120 : 30
     user                   = "1000"
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = each.value.port, protocol = "tcp" }]
@@ -163,9 +203,31 @@ resource "aws_ecs_service" "main" {
   launch_type            = "FARGATE"
   platform_version       = "1.4.0"
   enable_execute_command = false
-  deployment_circuit_breaker {
-    enable   = true
-    rollback = true
+  dynamic "deployment_circuit_breaker" {
+    for_each = var.environment == "dev" || each.key == "admin" ? [1] : []
+    content {
+      enable = true
+      rollback = true
+    }
+  }
+  deployment_configuration {
+    strategy = var.environment != "dev" && each.key != "admin" ? "CANARY" : "ROLLING"
+    bake_time_in_minutes = var.environment != "dev" && each.key != "admin" ? 30 : null
+    dynamic "canary_configuration" {
+      for_each = var.environment != "dev" && each.key != "admin" ? [1] : []
+      content {
+        canary_percent = 10
+        canary_bake_time_in_minutes = 10
+      }
+    }
+  }
+  dynamic "alarms" {
+    for_each = var.environment != "dev" && each.key != "admin" ? [1] : []
+    content {
+      alarm_names = [aws_cloudwatch_metric_alarm.latency.alarm_name, aws_cloudwatch_metric_alarm.errors.alarm_name]
+      enable = true
+      rollback = true
+    }
   }
   network_configuration {
     subnets          = var.network.subnets.app
@@ -176,10 +238,35 @@ resource "aws_ecs_service" "main" {
     target_group_arn = aws_lb_target_group.main[each.key].arn
     container_name   = each.key
     container_port   = each.value.port
+    dynamic "advanced_configuration" {
+      for_each = var.environment != "dev" && each.key != "admin" ? [1] : []
+      content {
+        alternate_target_group_arn = aws_lb_target_group.alternate[each.key].arn
+        production_listener_rule = each.key == "www" ? aws_lb_listener_rule.www.arn : aws_lb_listener_rule.api.arn
+        role_arn = aws_iam_role.deploy[0].arn
+      }
+    }
+  }
+  dynamic "load_balancer" {
+    for_each = each.key == "api" ? [1] : []
+    content {
+      target_group_arn = aws_lb_target_group.main["webhook"].arn
+      container_name = "api"
+      container_port = each.value.port
+      dynamic "advanced_configuration" {
+        for_each = var.environment != "dev" ? [1] : []
+        content {
+          alternate_target_group_arn = aws_lb_target_group.alternate["webhook"].arn
+          production_listener_rule = aws_lb_listener_rule.webhook.arn
+          role_arn = aws_iam_role.deploy[0].arn
+        }
+      }
+    }
   }
   health_check_grace_period_seconds = 60
-  depends_on                        = [aws_lb_listener_rule.www, aws_lb_listener_rule.admin, aws_lb_listener_rule.api]
+  depends_on                        = [aws_lb_listener_rule.www, aws_lb_listener_rule.admin, aws_lb_listener_rule.api, aws_lb_listener_rule.webhook, aws_iam_role_policy_attachment.deploy]
   lifecycle {
+    ignore_changes = [desired_count]
     precondition {
       condition     = length(var.office_cidrs) > 0
       error_message = "An approved office CIDR is required for the admin listener."
@@ -187,7 +274,7 @@ resource "aws_ecs_service" "main" {
   }
 }
 resource "aws_appautoscaling_target" "main" {
-  for_each           = { for k, v in local.services : k => v if var.config.www_max > 2 }
+  for_each           = { for k, v in local.services : k => v if var.config.www_max > 2 && k != "admin" }
   min_capacity       = var.config.task_count
   max_capacity       = each.key == "api" ? var.config.api_max : var.config.www_max
   resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.main[each.key].name}"
@@ -203,9 +290,45 @@ resource "aws_appautoscaling_policy" "cpu" {
   service_namespace  = each.value.service_namespace
   target_tracking_scaling_policy_configuration {
     target_value = 60
+    scale_out_cooldown = 60
+    scale_in_cooldown = 300
     predefined_metric_specification { predefined_metric_type = "ECSServiceAverageCPUUtilization" }
   }
 }
 output "alb_arn" { value = aws_lb.main.arn }
 output "alb_dns_name" { value = aws_lb.main.dns_name }
 output "cluster_name" { value = aws_ecs_cluster.main.name }
+
+resource "aws_lb_listener_rule" "webhook" {
+  listener_arn = aws_lb_listener.main["443"].arn
+  priority = 5
+  action {
+    type = "forward"
+    forward {
+      target_group {
+        arn = aws_lb_target_group.main["webhook"].arn
+        weight = 100
+      }
+      dynamic "target_group" {
+        for_each = var.environment == "dev" ? [] : [1]
+        content {
+          arn = aws_lb_target_group.alternate["webhook"].arn
+          weight = 0
+        }
+      }
+    }
+  }
+  condition {
+    host_header { values = [var.hosts["www"]] }
+  }
+  condition {
+    source_ip { values = var.network.entry_cidrs }
+  }
+  condition {
+    path_pattern { values = ["/v1/webhooks/*"] }
+  }
+  condition {
+    http_request_method { values = ["POST"] }
+  }
+  lifecycle { ignore_changes = [action] }
+}

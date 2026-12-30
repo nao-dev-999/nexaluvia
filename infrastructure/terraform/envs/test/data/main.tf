@@ -3,6 +3,9 @@ variable "aurora_engine_version" { type = string }
 variable "final_snapshot_identifier" { type = string }
 variable "cache_user_group_id" { type = string }
 module "data" {
+  providers = { aws = aws, aws.osaka = aws.osaka }
+  replica_key_arn = try(data.terraform_remote_state.base.outputs.replica_keys.data, null)
+  distribution_arn = var.distribution_arn
   source                    = "../../../modules/data"
   environment               = local.environment
   config                    = module.profile.config
@@ -17,3 +20,8 @@ module "data" {
 }
 output "endpoints" { value = module.data.endpoints }
 output "bucket_names" { value = module.data.bucket_names }
+
+variable "distribution_arn" {
+  type = string
+  default = null
+}

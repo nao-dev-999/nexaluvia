@@ -44,7 +44,7 @@ resource "aws_iam_role_policy" "execution" {
   role = aws_iam_role.execution[each.key].id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat([
+    Statement = [
       {
         Effect = "Allow"
         Action = ["ecr:GetAuthorizationToken"]
@@ -60,19 +60,7 @@ resource "aws_iam_role_policy" "execution" {
         Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*"]
       }
-    ], length(lookup(var.secret_arns, each.key, {})) > 0 ? [
-      {
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
-        Resource = distinct(values(var.secret_arns[each.key]))
-      },
-      {
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
-        Resource = [var.key_arn]
-        Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.ap-northeast-1.amazonaws.com" } }
-      }
-    ] : [])
+    ]
   })
 }
 resource "aws_iam_role_policy" "search" {
@@ -93,4 +81,26 @@ output "execution_role_arns" {
 }
 output "task_role_arns" {
   value = { for k, v in aws_iam_role.task : k => v.arn }
+}
+
+resource "aws_iam_role_policy" "secrets" {
+  for_each = { for k, v in var.secret_arns : k => v if length(v) > 0 }
+  name     = "secrets"
+  role     = aws_iam_role.execution[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = distinct(values(each.value))
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = [var.key_arn]
+        Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.ap-northeast-1.amazonaws.com" } }
+      }
+    ]
+  })
 }

@@ -41,6 +41,11 @@ resource "aws_rds_cluster_parameter_group" "main" {
     }
   }
   parameter {
+    name = "rds.logical_replication"
+    value = "0"
+    apply_method = "pending-reboot"
+  }
+  parameter {
     name         = "shared_preload_libraries"
     value        = "pg_stat_statements,pgaudit"
     apply_method = "pending-reboot"
@@ -74,6 +79,9 @@ resource "aws_rds_cluster_instance" "main" {
   engine                          = aws_rds_cluster.main.engine
   engine_version                  = aws_rds_cluster.main.engine_version
   publicly_accessible             = false
+  auto_minor_version_upgrade = false
+  monitoring_interval = 60
+  monitoring_role_arn = aws_iam_role.rds_monitor.arn
   db_subnet_group_name            = aws_db_subnet_group.main.name
   performance_insights_enabled    = true
   performance_insights_kms_key_id = var.key_arn
@@ -195,22 +203,6 @@ resource "aws_s3_bucket_object_lock_configuration" "oplogs" {
     }
   }
   depends_on = [aws_s3_bucket_versioning.main]
-}
-resource "aws_s3_bucket_policy" "main" {
-  for_each = aws_s3_bucket.main
-  bucket   = each.value.id
-  policy   = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{
-      Sid       = "DenyInsecureTransport"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "s3:*"
-      Resource  = [each.value.arn, "${each.value.arn}/*"]
-      Condition = { Bool = { "aws:SecureTransport" = "false" } }
-    }]
-  })
-  depends_on = [aws_s3_bucket_public_access_block.main]
 }
 output "endpoints" {
   value = {

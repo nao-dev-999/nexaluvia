@@ -19,6 +19,9 @@ variable "cloudfront_sg_id" {
   default = null
 }
 module "network" {
+  account_id = var.account_id
+  vpn = var.vpn
+  encryption_monitor = var.encryption_monitor
   bucket_prefix = var.bucket_prefix
   source           = "../../../modules/network"
   environment      = local.environment
@@ -56,3 +59,21 @@ module "identity" {
 }
 output "execution_role_arns" { value = module.identity.execution_role_arns }
 output "task_role_arns" { value = module.identity.task_role_arns }
+
+variable "vpn" {
+  type = object({
+    enabled = optional(bool, false)
+    customer_gateway_ip = optional(string)
+    customer_gateway_asn = optional(number)
+    office_cidrs = optional(set(string), [])
+    static_routes_only = optional(bool, false)
+  })
+  default = {}
+}
+variable "encryption_monitor" {
+  type = bool
+  default = true
+}
+output "vpn_id" { value = module.network.vpn_id }
+
+output "replica_keys" { value = module.keys.replica_keys }

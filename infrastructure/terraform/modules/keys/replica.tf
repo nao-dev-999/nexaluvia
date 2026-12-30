@@ -20,3 +20,5 @@ resource "aws_kms_alias" "replica" {
   name = "alias/ec-${var.environment}-${each.key}"
   target_key_id = each.value.key_id
 }
+
+output "replica_keys" { value = { for k, v in aws_kms_replica_key.main : k => v.arn } }
