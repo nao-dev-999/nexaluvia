@@ -8,6 +8,7 @@ import com.nexaluvia.core.CoreModule;
 public class ApiApplication {
 
     public static void main(String[] args) {
+        java.security.Security.setProperty("networkaddress.cache.ttl", "5");
         SpringApplication.run(ApiApplication.class, args);
     }
 }

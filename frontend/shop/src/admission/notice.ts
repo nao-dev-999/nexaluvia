@@ -16,15 +16,19 @@ h1{font-size:1.5rem;margin:0 0 1rem}p{line-height:1.8;margin:0 0 .75rem}p:last-c
 </main></body></html>`;
 
 /** Only GET document navigations are automatically retried; never replay a mutation. */
-export function createNotice(method: string, accept: string | null): Response {
+export function createNotice(method: string, accept: string | null, maintenance = false): Response {
+  const message = maintenance ? "ただいまメンテナンス中です" : "ただいま混雑しています";
   const document = method === "GET" && (accept ?? "").includes("text/html");
   let body: string | null;
   if (method === "HEAD") {
     body = null;
   } else if (document) {
-    body = html;
+    body = maintenance ? html.replaceAll("ただいま混雑しています", message)
+      .replace("アクセスが集中しています。しばらくお待ちください。", "サービスのメンテナンスを実施しています。しばらくお待ちください。")
+      .replace("30秒ごとに空き状況を確認し、入場できるようになりましたら自動的に元の画面を表示します。", "30秒ごとに状況を確認します。")
+      : html;
   } else {
-    body = JSON.stringify({ message: "ただいま混雑しています", retryAfterSeconds: RETRY_SECONDS });
+    body = JSON.stringify({ message, retryAfterSeconds: RETRY_SECONDS });
   }
   return new Response(body, {
     status: 503,

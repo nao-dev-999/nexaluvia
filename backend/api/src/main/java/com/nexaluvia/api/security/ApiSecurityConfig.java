@@ -1,5 +1,9 @@
 package com.nexaluvia.api.security;
 
+import java.util.concurrent.Semaphore;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -18,6 +22,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import com.nexaluvia.api.exception.ApiErrorCode;
 import com.nexaluvia.api.exception.FilterErrorResponseWriter;
 import com.nexaluvia.api.filter.KnownRouteFilter;
+import com.nexaluvia.api.filter.ConcurrencyLimitFilter;
+import com.nexaluvia.api.filter.ScreenMaintenanceFilter;
 import com.nexaluvia.api.filter.AccessLogFilter;
 import com.nexaluvia.api.filter.LoginUserLogFilter;
 import com.nexaluvia.api.filter.RequestTracingFilter;
@@ -52,6 +58,8 @@ public class ApiSecurityConfig {
         return new FilterErrorResponseWriter(mapper);
     }
 
+    private final Semaphore requestSlots = new Semaphore(200);
+
     @Bean
     @Order(1)
     SecurityFilterChain webhookSecurity(HttpSecurity http, FilterErrorResponseWriter errors) throws Exception {
@@ -68,8 +76,15 @@ public class ApiSecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain apiSecurity(HttpSecurity http, FilterErrorResponseWriter errors) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, FilterErrorResponseWriter errors,
+            ObjectProvider<StringRedisTemplate> redis,
+            @Value("${NEXALUVIA_SCREEN_MAINTENANCE_ENABLED:false}") boolean screenMaintenance) throws Exception {
         common(http, errors);
+        if (screenMaintenance) {
+            http.addFilterAfter(new ScreenMaintenanceFilter(
+                    () -> "1".equals(redis.getObject().opsForValue().get(ScreenMaintenanceFilter.KEY)), errors),
+                    ConcurrencyLimitFilter.class);
+        }
         return http
                 .securityContext(context -> context
                         .requireExplicitSave(true)
@@ -101,6 +116,7 @@ public class ApiSecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 errors.write(request, response, ApiErrorCode.FORBIDDEN)))
                 .addFilterBefore(new KnownRouteFilter(errors), SecurityContextHolderFilter.class)
+                .addFilterAfter(new ConcurrencyLimitFilter(requestSlots, errors), KnownRouteFilter.class)
                 .addFilterBefore(new AccessLogFilter(), KnownRouteFilter.class)
                 .addFilterBefore(new RequestTracingFilter(), AccessLogFilter.class)
                 .addFilterAfter(new SessionRealmFilter(errors), SecurityContextHolderFilter.class)

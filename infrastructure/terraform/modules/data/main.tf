@@ -207,9 +207,10 @@ resource "aws_s3_bucket_object_lock_configuration" "oplogs" {
 }
 output "endpoints" {
   value = {
-    database = aws_rds_cluster.main.endpoint
-    cache    = aws_elasticache_replication_group.main.primary_endpoint_address
-    search   = aws_opensearch_domain.main.endpoint
+    database        = aws_rds_cluster.main.endpoint
+    database_reader = aws_rds_cluster.main.reader_endpoint
+    cache           = aws_elasticache_replication_group.main.primary_endpoint_address
+    search          = aws_opensearch_domain.main.endpoint
   }
 }
 output "bucket_names" { value = { for k, b in aws_s3_bucket.main : k => b.id } }

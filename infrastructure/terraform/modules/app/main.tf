@@ -193,15 +193,40 @@ resource "aws_ecs_task_definition" "main" {
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = each.value.port, protocol = "tcp" }]
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
-    environment = [for k, v in {
+    environment = [for k, v in merge({
       NEXALUVIA_ENV             = var.environment
       NEXALUVIA_DATABASE_HOST   = var.endpoints.database
       NEXALUVIA_REDIS_HOST      = var.endpoints.cache
       NEXALUVIA_OPENSEARCH_HOST = var.endpoints.search
-    } : { name = k, value = v }]
+      }, each.key == "api" && var.enable_api_database ? {
+      SPRING_PROFILES_INCLUDE = "database"
+      DB_WRITER_URL           = var.endpoints.database
+      DB_READER_URL           = try(var.endpoints.database_reader, "")
+      DB_SECRET_ID            = lookup(var.runtime_db_secret_arns, "api", "")
+      DB_WRITER_POOL_SIZE     = "10"
+      DB_READER_POOL_SIZE     = "5"
+      } : {}, local.screen_maintenance_enabled && contains(["api", "www"], each.key) ? {
+      NEXALUVIA_SCREEN_MAINTENANCE_ENABLED = "true"
+      } : {}, local.screen_maintenance_enabled && each.key == "api" ? {
+      SPRING_DATA_REDIS_HOST            = var.endpoints.cache
+      SPRING_DATA_REDIS_PORT            = "6379"
+      SPRING_DATA_REDIS_SSL_ENABLED     = "true"
+      SPRING_DATA_REDIS_TIMEOUT         = "1s"
+      SPRING_DATA_REDIS_CONNECT_TIMEOUT = "1s"
+    } : {}) : { name = k, value = v }]
     secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
     logConfiguration = local.app_log_configuration[each.key]
   }], try(local.router_definitions[each.key], [])))
+  lifecycle {
+    precondition {
+      condition     = each.key != "api" || !var.enable_api_database || (contains(keys(var.runtime_db_secret_arns), "api") && try(var.endpoints.database_reader != "", false))
+      error_message = "API database requires the dedicated runtime DB secret and reader endpoint."
+    }
+    precondition {
+      condition     = !local.screen_maintenance_enabled || (each.key != "api" || alltrue([for key in ["SPRING_DATA_REDIS_USERNAME", "SPRING_DATA_REDIS_PASSWORD"] : contains(keys(lookup(var.secret_arns, "api", {})), key)])) && (each.key != "www" || contains(keys(lookup(var.secret_arns, "www", {})), "ADMISSION_REDIS_URL"))
+      error_message = "Screen maintenance requires API Redis credentials and the shop's Redis URL secret."
+    }
+  }
 }
 resource "aws_ecs_service" "main" {
   for_each               = local.services
@@ -359,4 +384,9 @@ resource "aws_lb_listener_rule" "admin_canary" {
   condition {
     path_pattern { values = ["/login"] }
   }
+}
+
+variable "enable_api_database" {
+  type    = bool
+  default = false
 }

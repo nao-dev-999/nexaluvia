@@ -64,3 +64,13 @@ test("503 document reloads same URL in 30 seconds; mutation never replays", asyn
   assert.equal((await mutation.json()).retryAfterSeconds, 30);
   assert.equal(await createNotice("HEAD", "text/html").text(), "");
 });
+
+test("maintenance notice is distinct, non-cacheable and does not replay mutations", async () => {
+  const document = createNotice("GET", "text/html", true);
+  assert.equal(document.status, 503);
+  assert.match(document.headers.get("cache-control")!, /no-store/);
+  assert.match(await document.text(), /ただいまメンテナンス中です/);
+  const mutation = createNotice("POST", "text/html", true);
+  assert.equal((await mutation.json()).message, "ただいまメンテナンス中です");
+  assert.equal(await createNotice("HEAD", "text/html", true).text(), "");
+});

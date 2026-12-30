@@ -38,7 +38,7 @@ locals {
     { Effect = "Allow", Action = ["ecs:ListClusters", "ecs:ListServices", "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:ListTaskDefinitions", "elasticloadbalancing:Describe*", "rds:Describe*", "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics", "states:ListStateMachines", "states:ListExecutions"], Resource = "*" }
   ]
   ops = [
-    { Effect = "Allow", Action = ["lambda:InvokeFunction"], Resource = "arn:aws:lambda:ap-northeast-1:${local.account}:function:${local.name}-operator-control" },
+    { Effect = "Allow", Action = ["lambda:InvokeFunction"], Resource = [for function in ["operator-control", "screen-maintenance"] : "arn:aws:lambda:ap-northeast-1:${local.account}:function:${local.name}-${function}"] },
     { Effect = "Allow", Action = ["states:DescribeExecution", "states:GetExecutionHistory"], Resource = "arn:aws:states:ap-northeast-1:${local.account}:execution:${var.environment}-jn-*:*" },
     { Effect = "Allow", Action = ["scheduler:GetSchedule"], Resource = "arn:aws:scheduler:ap-northeast-1:${local.account}:schedule/${local.name}-jobs/*" },
     { Effect = "Deny", Action = ["ecs:UpdateService", "scheduler:UpdateSchedule", "states:StartExecution", "states:RedriveExecution", "iam:PassRole"], Resource = "*" },

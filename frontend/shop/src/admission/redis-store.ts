@@ -99,7 +99,9 @@ async function connection(): Promise<RedisClient> {
   if (client?.isReady) return client;
   if (connecting) return connecting;
   const url = process.env.ADMISSION_REDIS_URL;
-  if (!url) throw new Error("Admission Redis unavailable");
+  if (!url || (process.env.NEXALUVIA_ENV && !url.startsWith("rediss://"))) {
+    throw new Error("Admission Redis unavailable");
+  }
   // For deployed ElastiCache use rediss:// and credentials injected as a secret.
   const candidate = createAdmissionClient(url);
   // Errors surface via the rejected command; never log the raw Redis error.
@@ -119,3 +121,17 @@ export const admissionStore: AdmissionStore = {
     return new RedisAdmissionStore(await connection()).protect(id, kind, seconds);
   },
 };
+
+export const MAINTENANCE_KEY = "ec:maintenance:enabled";
+
+/** Independent of the admission limit. Redis failure does not stop the shop. */
+export async function isScreenMaintenanceEnabled(): Promise<boolean> {
+  if (process.env.NEXALUVIA_SCREEN_MAINTENANCE_ENABLED !== "true") return false;
+  try {
+    const redis = await connection();
+    return await redis.withCommandOptions({ timeout: 1000, rejectInFlight: true }).get(MAINTENANCE_KEY) === "1";
+  } catch {
+    console.warn(JSON.stringify({ logType: "app", level: "WARN", event: "screen_maintenance_flag_unavailable" }));
+    return false;
+  }
+}

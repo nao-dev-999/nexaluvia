@@ -65,6 +65,7 @@ resource "aws_cloudwatch_metric_alarm" "business" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = each.value.missing
   alarm_actions       = [contains(["PaymentApiErrorCount", "OtherExternalApiErrorCount", "ExternalApiTimeoutCount", "DbPoolWaitingCount", "DbLockWaitingCount"], each.key) ? local.high_topic_arn : aws_sns_topic.alert.arn]
+  ok_actions          = [contains(["PaymentApiErrorCount", "OtherExternalApiErrorCount", "ExternalApiTimeoutCount", "DbPoolWaitingCount", "DbLockWaitingCount"], each.key) ? local.high_topic_arn : aws_sns_topic.alert.arn]
 }
 resource "aws_cloudwatch_metric_alarm" "authorization_failure" {
   count               = local.business_enabled ? 1 : 0

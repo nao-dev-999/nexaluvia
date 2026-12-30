@@ -45,7 +45,8 @@ export interface GateLogger {
 export const gateLogger: GateLogger = {
   started() {
     console.info(JSON.stringify({
-      level: "INFO", event: "admission_control_started", AdmissionControlStartedCount: 1,
+      logType: "app", level: "INFO", event: "admission_control_started",
+      metric: "AdmissionControlStartedCount", value: 1,
     }));
   },
   unavailable() {

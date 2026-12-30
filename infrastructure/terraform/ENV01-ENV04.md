@@ -83,8 +83,8 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 
 ### 現時点で残るもの
 - 各環境のAWS plan/apply/結合試験、正式ドメイン/商品/通知先/予算/認証情報、Identity Center/SCP/緊急ユーザーの組織管理、電話サービスに特有の抑制・全監視の重要度と集約の完全な照合。
-- メンテナンス時のRedis切替・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
-- API DBコネクションプールのSecret再取得、ログイン・ブラウザ・注文・メール送信・外部ファイル等の業務イベントは対応する業務機能の実装と合わせて検証する。BT0018以外の業務バッチ及び共通Spring Batch基盤は別WBS。本PRで全業務処理が稼働することは意味しない。
+- メンテナンス時のRedis切替（第4段階で追加）・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
+- API DBコネクションプールのSecret再取得（第4段階で追加）、ログイン・ブラウザ・注文・メール送信・外部ファイル等の業務イベントは対応する業務機能の実装と合わせて検証する。BT0018以外の業務バッチ及び共通Spring Batch基盤は別WBS。本PRで全業務処理が稼働することは意味しない。
 
 ## CI/CDとの境界（追加）
 - アプリ・ジョブのECSタスク定義は旧revisionを有効なまま残す。進行中のStep Functions実行が旧batch revisionで残りのタスクを起動できるよう、同一環境・同一batch familyのrevisionに絞ってRunTaskを許可する。旧revisionの棚卸し・終了済み実行への影響確認・退役は運用手順で管理する。
@@ -96,3 +96,11 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - dev baseでprod-app-release roleに5対象ECRリポジトリの読取を許可するオプションを追加。別アカウントへは同一digestをコピーして照合する。
 - app-release/infra-plan/infra-applyのOIDC role・審査済みpolicy attachmentを追加。初期値では作らない。infra planは専用非公開S3 bucketでversionとSHA-256を照合し、prodの独立承認後に同一planをapplyする。実際のAWS・GitHub Environment設定は別途。
 - 手順と制約はdocker/release/README.md第2段階を参照。GitHub Actions初期無効、AWS実環境変更なし。
+
+## 環境・API共通の第4段階
+
+- 全4環境の app root に `enable_api_database` を追加（初期値 false）。data root を先に適用して Aurora reader endpoint を出力し、マイグレーション終了・ec_api 作成・専用 Secret の設定・runtime IAM の確認後に有効化する。DB接続先は固定の環境別エンドポイントで Secret から変更しない。AWSCURRENT を新規物理接続ごとに取得し、認証拒否 28P01 の場合のみ新しい Secret で1回再接続する。SQLの再実行はしない。
+- Writer 10 / Reader 5、固定プール、取得1秒、接続3秒、socket5秒、statement/lock3秒、idle transaction10秒、max lifetime30分、keepalive2分、leak10秒。TLS verify-full、RDS CA、JVM DNS TTL 5秒。JPA validate 起動・明示的な transaction manager と SQLログ用 DataSource を構成する。Reader はAP0002/AP0003の顧客向け処理が transaction 開始前に `CustomerReadRouting.read` で選択する基盤のみ（各APIの業務実装時に接続する）。デフォルトはWriter。すべてのreadOnly transactionをReaderに振り分けない。
+- 1 APIタスクあたり同時処理200（healthを除く同期Servlet処理）、超過時E0008/503、例外時もpermitを解放。非同期Servletを導入する場合は完了時のpermit解放に改修する。DBプール利用率・待機数を15秒、DBロック待機数・凍結XID年齢を60秒間隔で実測してJSONに出力。pg_stat_activity の全セッションの待機情報を監視するには `pg_read_all_stats` 等の必要最小権限を確認する（権限付与は実施していない）。取得に失敗した値は0にしない。既存の監視メトリクス契約と入場制限開始イベントを一致させ、business alarmの復旧通知を追加。
+- `screen_maintenance_secret_arn` を専用 Secret ARN に設定すると VPC内の専用Lambdaを作成し、`{"enabled":true}` / `{"enabled":false}` のみ受け付ける。固定キー `ec:maintenance:enabled` に1/0を設定。Secret は data KMS key で暗号化された JSON（username=maintenance-operator, password）とする。このRedisユーザーのACLは当該キーのSETに限定する。APIの専用Redisユーザー、wwwのadmission Redisユーザーに同キーのGETを追加し、無制限なアクセス権を付与しない。API secret_arns に SPRING_DATA_REDIS_USERNAME / SPRING_DATA_REDIS_PASSWORD、www に ADMISSION_REDIS_URL（rediss://）を渡す。API/ショップは有効時503、Redis障害時は画面制御だけfail-open。管理専用ルート、webhook、healthは対象外で、共有認証logout/refreshは維持する。ALBによる全体メンテナンスは別機能。ec-opsは専用Lambda呼出しのみ許可しCloudTrailデータイベントを記録する。
+- 実機で確認する項目: Secrets Managerローテーション境界・JPA全マッピング・コネクション切断/滞留・Readerレプリカ遅延、RedisユーザーACL、Lambda/VPC/TLS、CloudFrontキャッシュ/社内IP事前確認、実ログのCloudWatchメトリクスとSNS復旧通知。初期無効、AWS apply未実施。ログイン/注文/ブラウザ/メール等の未実装業務イベント、停止延長や通知集約、BT0018以外の業務バッチは残る。

@@ -77,7 +77,7 @@ resource "aws_cloudtrail" "audit" {
     }
     data_resource {
       type   = "AWS::Lambda::Function"
-      values = [for env in(var.environment == "prod" ? ["prod"] : ["dev", "test", "stg"]) : "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:ec-${env}-operator-control"]
+      values = flatten([for env in(var.environment == "prod" ? ["prod"] : ["dev", "test", "stg"]) : [for function in ["operator-control", "screen-maintenance"] : "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:ec-${env}-${function}"]])
     }
   }
   depends_on = [aws_s3_bucket_policy.audit, aws_s3_bucket_server_side_encryption_configuration.audit, aws_s3_bucket_ownership_controls.audit]
