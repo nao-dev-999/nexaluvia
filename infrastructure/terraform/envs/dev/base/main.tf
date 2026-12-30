@@ -135,30 +135,34 @@ output "vpn_tunnel_ips" { value = module.network.vpn_tunnel_ips }
 
 variable "operator_access" {
   type = object({
-    identity_center_instance_arn = optional(string)
-    identity_center_region       = optional(string, "ap-northeast-1")
-    identity_center_groups       = optional(map(string), {})
-    approved_infra_policy_arn    = optional(string)
-    approved_drift_policy_arn    = optional(string)
-    oidc_provider_arn            = optional(string)
-    enable_release_roles         = optional(bool, false)
-    db_operator_secret_arns      = optional(set(string), [])
+    identity_center_instance_arn    = optional(string)
+    identity_center_region          = optional(string, "ap-northeast-1")
+    identity_center_groups          = optional(map(string), {})
+    approved_infra_policy_arn       = optional(string)
+    approved_drift_policy_arn       = optional(string)
+    approved_app_release_policy_arn = optional(string)
+    approved_infra_ci_policy_arns   = optional(map(string), {})
+    oidc_provider_arn               = optional(string)
+    enable_release_roles            = optional(bool, false)
+    db_operator_secret_arns         = optional(set(string), [])
   })
   default = {}
 }
 module "access" {
-  source                       = "../../../modules/access"
-  environment                  = local.environment
-  account_id                   = var.account_id
-  identity_center_instance_arn = var.operator_access.identity_center_instance_arn
-  identity_center_region       = var.operator_access.identity_center_region
-  identity_center_groups       = var.operator_access.identity_center_groups
-  approved_infra_policy_arn    = var.operator_access.approved_infra_policy_arn
-  approved_drift_policy_arn    = var.operator_access.approved_drift_policy_arn
-  oidc_provider_arn            = var.operator_access.oidc_provider_arn
-  enable_release_roles         = var.operator_access.enable_release_roles
-  db_operator_secret_arns      = var.operator_access.db_operator_secret_arns
-  data_key_arn                 = module.keys.keys.data
+  source                          = "../../../modules/access"
+  environment                     = local.environment
+  account_id                      = var.account_id
+  identity_center_instance_arn    = var.operator_access.identity_center_instance_arn
+  identity_center_region          = var.operator_access.identity_center_region
+  identity_center_groups          = var.operator_access.identity_center_groups
+  approved_infra_policy_arn       = var.operator_access.approved_infra_policy_arn
+  approved_drift_policy_arn       = var.operator_access.approved_drift_policy_arn
+  approved_app_release_policy_arn = var.operator_access.approved_app_release_policy_arn
+  approved_infra_ci_policy_arns   = var.operator_access.approved_infra_ci_policy_arns
+  oidc_provider_arn               = var.operator_access.oidc_provider_arn
+  enable_release_roles            = var.operator_access.enable_release_roles
+  db_operator_secret_arns         = var.operator_access.db_operator_secret_arns
+  data_key_arn                    = module.keys.keys.data
 }
 output "release_role_arns" { value = module.access.release_role_arns }
 
@@ -182,3 +186,7 @@ module "cost" {
 output "drift_role_arn" { value = module.access.drift_role_arn }
 
 output "runtime_db_secret_arns" { value = var.runtime_db_secret_arns }
+
+output "app_release_role_arn" { value = module.access.app_release_role_arn }
+
+output "infra_ci_role_arns" { value = module.access.infra_ci_role_arns }

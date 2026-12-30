@@ -78,3 +78,16 @@ variable "runtime_db_secret_arns" {
   type    = map(string)
   default = {}
 }
+
+# Only non-secret deployment metadata; the app root owns task revisions and images.
+output "release_context" {
+  value = {
+    images            = var.images
+    cluster           = aws_ecs_cluster.main.name
+    service_tasks     = { for name, task in aws_ecs_task_definition.main : name => task.arn }
+    migration_task    = try(aws_ecs_task_definition.job["migration"].arn, null)
+    migration_subnets = var.network.subnets.app
+    migration_sg      = var.network.sg_ids.migration
+    static_bucket     = var.bucket_names["static"]
+  }
+}

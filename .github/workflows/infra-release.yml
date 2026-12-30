@@ -1,0 +1,104 @@
+name: Infrastructure release
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        required: true
+        options: [dev, test, stg, prod]
+      layer:
+        description: Terraform state root
+        type: choice
+        required: true
+        options: [base, data, app]
+      allow_destructive:
+        description: Explicitly permit reviewed replacement/deletion in the plan
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: terraform-${{ inputs.environment }}-${{ inputs.layer }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && vars.INFRA_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}-infra-plan
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      key: ${{ steps.plan.outputs.key }}
+      version: ${{ steps.plan.outputs.version }}
+      digest: ${{ steps.plan.outputs.digest }}
+      scope: ${{ steps.plan.outputs.scope }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Verify protected environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: ${{ inputs.environment }}-infra-plan
+        run: bash .github/scripts/check-release-environment.sh
+      - name: Save exact plan to protected storage
+        id: plan
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          TARGET_LAYER: ${{ inputs.layer }}
+          ALLOW_DESTRUCTIVE: ${{ inputs.allow_destructive }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          PLAN_BUCKET: ${{ vars.PLAN_BUCKET }}
+          PLAN_KMS_KEY_ARN: ${{ vars.PLAN_KMS_KEY_ARN }}
+          INFRA_ROLE_ARN: ${{ vars.INFRA_ROLE_ARN }}
+          TFVARS_JSON: ${{ secrets[format('TFVARS_{0}', inputs.layer)] }}
+        run: python3 .github/scripts/infra_release.py plan
+  apply:
+    needs: plan
+    if: needs.plan.outputs.has_changes == 'true' && github.ref == 'refs/heads/main' && vars.INFRA_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Production requires an independent reviewer after plan generation.
+    environment: ${{ inputs.environment }}-infra-apply
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Verify protected environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: ${{ inputs.environment }}-infra-apply
+        run: bash .github/scripts/check-release-environment.sh
+      - name: Apply exactly the saved plan
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          TARGET_LAYER: ${{ inputs.layer }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          PLAN_BUCKET: ${{ vars.PLAN_BUCKET }}
+          PLAN_KMS_KEY_ARN: ${{ vars.PLAN_KMS_KEY_ARN }}
+          INFRA_ROLE_ARN: ${{ vars.INFRA_ROLE_ARN }}
+          PLAN_OBJECT_KEY: ${{ needs.plan.outputs.key }}
+          PLAN_VERSION: ${{ needs.plan.outputs.version }}
+          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
+          PLAN_SCOPE: ${{ needs.plan.outputs.scope }}
+        run: python3 .github/scripts/infra_release.py apply

@@ -1,0 +1,101 @@
+name: App release
+on:
+  workflow_run:
+    workflows: ["Release candidate"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Successful Release candidate workflow run ID
+        required: true
+        type: string
+      operation:
+        description: Forward release or rollback (no DB downgrade)
+        required: true
+        type: choice
+        default: deploy
+        options: [deploy, rollback]
+      rollback_environment:
+        description: Target for rollback only
+        required: true
+        type: choice
+        default: test
+        options: [test, stg, prod]
+permissions:
+  contents: read
+  actions: read
+# Do not allow concurrent release chains, including manual rollback.
+concurrency:
+  group: app-release-chain
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.APP_RELEASE_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'workflow_run' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      complete: ${{ steps.verify.outputs.complete }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: verify
+        env:
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id || github.event.workflow_run.id }}
+          RELEASE_SOURCE_ACCOUNT: ${{ vars.RELEASE_SOURCE_ACCOUNT }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/load-release-manifest.sh
+  test:
+    needs: verify
+    if: needs.verify.outputs.complete == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'deploy')
+    uses: ./.github/workflows/app-release-environment.yml
+    with:
+      environment: test
+      candidate_run_id: ${{ inputs.candidate_run_id || format('{0}', github.event.workflow_run.id) }}
+      operation: deploy
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+  stg:
+    needs: [verify, test]
+    if: needs.verify.outputs.complete == 'true'
+    uses: ./.github/workflows/app-release-environment.yml
+    with:
+      environment: stg
+      candidate_run_id: ${{ inputs.candidate_run_id || format('{0}', github.event.workflow_run.id) }}
+      operation: deploy
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+  prod:
+    needs: [verify, stg]
+    if: needs.verify.outputs.complete == 'true'
+    uses: ./.github/workflows/app-release-environment.yml
+    with:
+      environment: prod
+      candidate_run_id: ${{ inputs.candidate_run_id || format('{0}', github.event.workflow_run.id) }}
+      operation: deploy
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+  rollback:
+    needs: verify
+    if: needs.verify.outputs.complete == 'true' && github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback'
+    uses: ./.github/workflows/app-release-environment.yml
+    with:
+      environment: ${{ inputs.rollback_environment }}
+      candidate_run_id: ${{ inputs.candidate_run_id }}
+      operation: rollback
+    permissions:
+      contents: read
+      actions: read
+      id-token: write

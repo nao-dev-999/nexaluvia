@@ -169,3 +169,5 @@ variable "enable_work_exec" {
 output "work_exec" { value = module.app.work_exec }
 
 output "alert_high_topic_arn" { value = module.app.alert_high_topic_arn }
+
+output "release_context" { value = module.app.release_context }

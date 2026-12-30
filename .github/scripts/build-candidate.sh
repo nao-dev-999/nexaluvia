@@ -38,29 +38,39 @@ cp "$work/global-bundle.pem" "$work/migration/"
 docker build --platform linux/arm64 -f docker/release/migration.Dockerfile \
   --build-arg "JAVA_RUNTIME_IMAGE=$JAVA_RUNTIME_IMAGE" -t ec-migration:candidate "$work/migration"
 
-(
-  cd frontend/shop
-  npm ci --ignore-scripts
-  npm run typecheck
-  npm test
-  npm run build
-  npm ci --omit=dev --ignore-scripts
-  npm audit --omit=dev --audit-level=high
-)
-mkdir -p "$work/www/public"
-cp frontend/shop/{package.json,package-lock.json} "$work/www/"
-cp -R frontend/shop/{node_modules,.next} "$work/www/"
-if [[ -d frontend/shop/public ]]; then
-  cp -R frontend/shop/public/. "$work/www/public/"
-fi
-rm -rf "$work/www/.next/cache"
-docker build --platform linux/arm64 -f docker/release/shop.Dockerfile \
-  --build-arg "NODE_RUNTIME_IMAGE=$NODE_RUNTIME_IMAGE" -t ec-www:candidate "$work/www"
+services=(api batch migration www)
+for service in www admin; do
+  source_dir=frontend/shop
+  if [[ "$service" == admin ]]; then
+    source_dir=frontend/admin
+    # Do not synthesize a placeholder image. Once admin exists the same checks are mandatory.
+    [[ -d "$source_dir" ]] || continue
+    services+=(admin)
+  fi
+  (
+    cd "$source_dir"
+    npm ci --ignore-scripts
+    npm run typecheck
+    npm test
+    npm run build
+    npm ci --omit=dev --ignore-scripts
+    npm audit --omit=dev --audit-level=high
+  )
+  mkdir -p "$work/$service/public"
+  cp "$source_dir"/{package.json,package-lock.json} "$work/$service/"
+  cp -R "$source_dir"/{node_modules,.next} "$work/$service/"
+  if [[ -d "$source_dir/public" ]]; then
+    cp -R "$source_dir/public/." "$work/$service/public/"
+  fi
+  rm -rf "$work/$service/.next/cache"
+  docker build --platform linux/arm64 -f docker/release/shop.Dockerfile \
+    --build-arg "NODE_RUNTIME_IMAGE=$NODE_RUNTIME_IMAGE" -t "ec-$service:candidate" "$work/$service"
+done
 
 # No Docker socket or credentials are available to the scanner.
 mkdir "$work/scan"
 chmod 755 "$work" "$work/scan"
-for service in api batch migration www; do
+for service in "${services[@]}"; do
   [[ "$(docker image inspect "ec-$service:candidate" --format '{{.Architecture}}')" == arm64 ]]
   docker save "ec-$service:candidate" -o "$work/scan/image.tar"
   chmod 644 "$work/scan/image.tar"

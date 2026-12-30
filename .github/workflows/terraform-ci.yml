@@ -50,3 +50,25 @@ jobs:
           terraform_wrapper: false
       - run: terraform init -backend=false -input=false
       - run: terraform validate
+  iac-scan:
+    # Pin reviewed ARM64/AMD64-compatible tool images in repository variables.
+    if: vars.TERRAFORM_IAC_SCAN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: TFLint and Trivy
+        env:
+          TFLINT_IMAGE: ${{ vars.TFLINT_IMAGE }}
+          TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
+        run: |
+          set -euo pipefail
+          for image in "$TFLINT_IMAGE" "$TRIVY_IMAGE"; do
+            [[ "$image" =~ ^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$ ]] || exit 1
+          done
+          docker run --rm --mount "type=bind,src=$PWD/infrastructure/terraform,dst=/iac,readonly" \
+            -w /iac "$TFLINT_IMAGE" --recursive
+          docker run --rm --mount "type=bind,src=$PWD/infrastructure/terraform,dst=/iac,readonly" \
+            "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 /iac

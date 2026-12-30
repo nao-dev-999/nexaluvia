@@ -8,6 +8,10 @@ umask 077
 account="${BASH_REMATCH[1]}"
 export AWS_REGION=ap-northeast-1 AWS_DEFAULT_REGION=ap-northeast-1 AWS_PAGER=""
 registry="$account.dkr.ecr.ap-northeast-1.amazonaws.com"
+services=(api batch migration www)
+if [[ -d frontend/admin ]]; then
+  services+=(admin)
+fi
 work="$(mktemp -d)"
 export DOCKER_CONFIG="$work/docker"
 export AWS_WEB_IDENTITY_TOKEN_FILE="$work/token"
@@ -30,7 +34,7 @@ PY
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
 # Immutable SHA tags. Never replace an existing image or selectively mix versions.
 # If a previous attempt partially published, an operator must investigate; do not reuse its tags.
-for service in api batch migration www; do
+for service in "${services[@]}"; do
   err="$work/ecr-error"
   if aws ecr describe-images --repository-name "ec-$service" \
     --image-ids "imageTag=$CANDIDATE_COMMIT" > /dev/null 2>"$err"; then
@@ -41,7 +45,7 @@ for service in api batch migration www; do
     exit 1
   fi
 done
-for service in api batch migration www; do
+for service in "${services[@]}"; do
   target="$registry/ec-$service:$CANDIDATE_COMMIT"
   docker tag "ec-$service:candidate" "$target"
   docker push "$target"
@@ -49,14 +53,14 @@ for service in api batch migration www; do
     --image-ids "imageTag=$CANDIDATE_COMMIT" --query 'imageDetails[0].imageDigest' \
     --output text > "$work/$service.digest"
 done
-python3 - "$work" <<'PY'
+python3 - "$work" "${services[@]}" <<'PY'
 import json
 import pathlib
 import sys
 
 directory = pathlib.Path(sys.argv[1])
 values = {service: (directory / f"{service}.digest").read_text().strip()
-          for service in ("api", "batch", "migration", "www")}
+          for service in sys.argv[2:]}
 (directory / "digests.json").write_text(json.dumps(values))
 PY
 python3 .github/scripts/release_manifest.py "$CANDIDATE_COMMIT" "$account" \

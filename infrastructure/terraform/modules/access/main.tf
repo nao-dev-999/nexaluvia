@@ -179,3 +179,98 @@ resource "aws_iam_role_policy" "drift_guard" {
   })
 }
 output "drift_role_arn" { value = try(aws_iam_role.drift[0].arn, null) }
+
+# App releases use Terraform's app root, not direct unmanaged ECS updates.
+# This policy is reviewed in the account before enabling the release workflow.
+variable "approved_app_release_policy_arn" {
+  type    = string
+  default = null
+}
+resource "aws_iam_role" "app_release" {
+  count                = var.approved_app_release_policy_arn == null ? 0 : 1
+  name                 = "${local.name}-github-app-release"
+  max_session_duration = 14400
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = { StringEquals = {
+        "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+        "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-app-release"
+      } }
+    }]
+  })
+  lifecycle {
+    precondition {
+      condition     = var.oidc_provider_arn != null && startswith(var.approved_app_release_policy_arn, "arn:aws:iam::${var.account_id}:policy/")
+      error_message = "Provide an approved account-specific app release policy and OIDC provider."
+    }
+  }
+}
+resource "aws_iam_role_policy_attachment" "app_release" {
+  count      = var.approved_app_release_policy_arn == null ? 0 : 1
+  role       = aws_iam_role.app_release[0].name
+  policy_arn = var.approved_app_release_policy_arn
+}
+resource "aws_iam_role_policy" "app_release_guard" {
+  count = var.approved_app_release_policy_arn == null ? 0 : 1
+  role  = aws_iam_role.app_release[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Deny", Action = ["secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue", "iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:UpdateAssumeRolePolicy", "iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "ecs:ExecuteCommand", "ssm:StartSession", "states:StartExecution", "cloudtrail:StopLogging", "guardduty:DeleteDetector"], Resource = "*" }
+    ]
+  })
+}
+output "app_release_role_arn" { value = try(aws_iam_role.app_release[0].arn, null) }
+
+# Separate plan and apply OIDC identities. The account owner supplies reviewed
+# policies scoped to the root state, dedicated plan bucket/KMS and resources.
+variable "approved_infra_ci_policy_arns" {
+  type    = map(string)
+  default = {}
+  validation {
+    condition     = alltrue([for k in keys(var.approved_infra_ci_policy_arns) : contains(["plan", "apply"], k)])
+    error_message = "Only plan and apply policy keys are permitted."
+  }
+}
+resource "aws_iam_role" "infra_ci" {
+  for_each             = var.approved_infra_ci_policy_arns
+  name                 = "${local.name}-github-infra-${each.key}"
+  max_session_duration = 14400
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = { StringEquals = {
+        "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+        "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-infra-${each.key}"
+      } }
+    }]
+  })
+  lifecycle {
+    precondition {
+      condition     = var.oidc_provider_arn != null && startswith(each.value, "arn:aws:iam::${var.account_id}:policy/")
+      error_message = "Provide account-specific reviewed infrastructure CI policies and OIDC."
+    }
+  }
+}
+resource "aws_iam_role_policy_attachment" "infra_ci" {
+  for_each   = var.approved_infra_ci_policy_arns
+  role       = aws_iam_role.infra_ci[each.key].name
+  policy_arn = each.value
+}
+resource "aws_iam_role_policy" "infra_ci_guard" {
+  for_each = var.approved_infra_ci_policy_arns
+  role     = aws_iam_role.infra_ci[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Deny"
+      Action = concat(["iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue"],
+        each.key == "plan" ? ["iam:PassRole", "ecs:RunTask", "ecs:UpdateService", "states:StartExecution", "ecs:ExecuteCommand", "ssm:StartSession"] : [])
+      Resource = "*"
+    }]
+  })
+}
+output "infra_ci_role_arns" { value = { for k, v in aws_iam_role.infra_ci : k => v.arn } }

@@ -31,7 +31,7 @@ def manifest(commit, account, images, complete=False):
 def main():
     commit, account, input_path, output_path = sys.argv[1:]
     digests = json.loads(Path(input_path).read_text())
-    Path(output_path).write_text(json.dumps(manifest(commit, account, digests), indent=2) + "\n")
+    Path(output_path).write_text(json.dumps(manifest(commit, account, digests, complete=set(digests) == REQUIRED_RELEASE), indent=2) + "\n")
 
 
 if __name__ == "__main__":

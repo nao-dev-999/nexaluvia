@@ -90,3 +90,9 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - アプリ・ジョブのECSタスク定義は旧revisionを有効なまま残す。進行中のStep Functions実行が旧batch revisionで残りのタスクを起動できるよう、同一環境・同一batch familyのrevisionに絞ってRunTaskを許可する。旧revisionの棚卸し・終了済み実行への影響確認・退役は運用手順で管理する。
 - dev-buildのOIDCにECRのDescribeImagesを同一の既定リポジトリ範囲で追加。イメージのSHAタグ重複確認とdigest取得に使用する。
 - リリース候補の生成は `docker/release/README.md` を参照。管理画面未実装、実環境未構築、AWS用実入力未確定のため自動リリースはまだ有効化しない。
+
+## CICD第2段階
+- app rootに非秘密のrelease_contextを追加。ECS task definition、migration専用ネットワーク、静的バケット、現行イメージをデプロイ処理へ渡す。TerraformをECS/Step Functionsの更新元として、保存planによるimage-only変更を段階適用する。
+- dev baseでprod-app-release roleに5対象ECRリポジトリの読取を許可するオプションを追加。別アカウントへは同一digestをコピーして照合する。
+- app-release/infra-plan/infra-applyのOIDC role・審査済みpolicy attachmentを追加。初期値では作らない。infra planは専用非公開S3 bucketでversionとSHA-256を照合し、prodの独立承認後に同一planをapplyする。実際のAWS・GitHub Environment設定は別途。
+- 手順と制約はdocker/release/README.md第2段階を参照。GitHub Actions初期無効、AWS実環境変更なし。
