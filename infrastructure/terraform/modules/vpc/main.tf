@@ -23,6 +23,7 @@ resource "aws_vpc_endpoint" "s3" {
         Principal = "*"
         Action    = ["s3:GetObject"]
         Resource  = ["arn:aws:s3:::prod-ap-northeast-1-starport-layer-bucket/*"]
+        Condition = { StringEquals = { "aws:SourceVpc" = aws_vpc.main.id }, Bool = { "aws:SecureTransport" = "true" } }
       }
     ]
   })

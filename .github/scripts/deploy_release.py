@@ -11,11 +11,12 @@ import sys
 import tempfile
 import time
 import urllib.request
-import urllib.error
 
 from release_manifest import ACCOUNT, DIGEST, REQUIRED_RELEASE, SHA
 from release_ops import (ACTIVE, FAILED, STAGES, decode_manifest, migration_succeeded,
                          target_refs, validate_context, validate_plan)
+
+TF_NONINTERACTIVE = "-input=false"
 
 
 def invoke(args, *, cwd=None, accepted=(0,), input_bytes=None, timeout=900):
@@ -56,14 +57,18 @@ def login(account):
     return registry
 
 
-def promote(digests, source_account, account, commit, work):
+def validate_promotion(digests, source_account, account, commit):
     # Validate at the command boundary as well as at manifest decoding.
     if not SHA.fullmatch(commit) or not ACCOUNT.fullmatch(source_account) or not ACCOUNT.fullmatch(account):
         raise ValueError("Invalid promotion identity")
     if set(digests) != REQUIRED_RELEASE or any(not DIGEST.fullmatch(digest) for digest in digests.values()):
         raise ValueError("Invalid promotion image set")
     # Canonical hexadecimal tag, not an arbitrary string supplied by the manifest.
-    commit = bytes.fromhex(commit).hex()
+    return bytes.fromhex(commit).hex()
+
+
+def promote(digests, source_account, account, commit, work):
+    commit = validate_promotion(digests, source_account, account, commit)
     # The source tag must still match the scanned manifest. Never rebuild images.
     for service, digest in digests.items():
         if identify_digest(source_account, service, commit) != digest:
@@ -111,7 +116,7 @@ class TerraformRelease:
         self.environment, self.account = environment, account
         backend = work / "backend.hcl"
         backend.write_text(f'bucket = "{cfg["state_bucket"]}"\nkey = "{environment}/app/terraform.tfstate"\n')
-        self.tf("init", "-input=false", f"-backend-config={backend}")
+        self.tf("init", TF_NONINTERACTIVE, f"-backend-config={backend}")
 
     def tf(self, *args, accepted=(0,)):
         return invoke(["terraform", *args], cwd=self.root, accepted=accepted, timeout=1800)
@@ -123,7 +128,7 @@ class TerraformRelease:
     def plan(self, images):
         inputs, plan = self.work / "inputs.json", self.work / "release.plan"
         inputs.write_text(json.dumps(self.cfg | {"images": images}))
-        result = self.tf("plan", "-input=false", "-lock-timeout=5m", "-detailed-exitcode",
+        result = self.tf("plan", TF_NONINTERACTIVE, "-lock-timeout=5m", "-detailed-exitcode",
                          f"-var-file={inputs}", f"-out={plan}", accepted=(0, 2))
         return result.returncode, plan
 
@@ -146,7 +151,7 @@ class TerraformRelease:
         value = json.loads(self.tf("show", "-json", str(plan)).stdout)
         validate_plan(value, stage, old, ref)
         # Apply the exact inspected plan, not a freshly calculated plan.
-        self.tf("apply", "-input=false", "-lock-timeout=5m", str(plan))
+        self.tf("apply", TF_NONINTERACTIVE, "-lock-timeout=5m", str(plan))
         updated = self.context()
         if updated["images"][stage] != ref:
             raise RuntimeError("Unexpected image after Terraform apply")
@@ -276,7 +281,7 @@ def smoke(cfg):
                 raise RuntimeError("HTTP health check failed")
 
 
-def release(value, workspace, environment, operation, work):
+def release_configuration(environment, operation):
     if environment not in {"test", "stg", "prod"} or operation not in {"deploy", "rollback"}:
         raise ValueError("Invalid release operation")
     cfg = json.loads(os.environ.pop("TFVARS_JSON"))
@@ -288,6 +293,11 @@ def release(value, workspace, environment, operation, work):
     role = f"arn:aws:iam::{account}:role/ec-{environment}-github-app-release"
     if os.environ["APP_RELEASE_ROLE_ARN"] != role or (environment != "prod" and account != source) or (environment == "prod" and account == source):
         raise ValueError("Unexpected account or role")
+    return cfg, account, source, role
+
+
+def release(value, workspace, environment, operation, work):
+    cfg, account, source, role = release_configuration(environment, operation)
     digests = decode_manifest(value, source)
     refs = target_refs(digests, account)
     os.environ.update(AWS_REGION="ap-northeast-1", AWS_DEFAULT_REGION="ap-northeast-1", AWS_PAGER="",
@@ -333,7 +343,7 @@ def main():
         value = json.loads(manifest_path.read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as directory:
             release(value, Path.cwd(), environment, operation, Path(directory))
-    except (ValueError, RuntimeError, KeyError, OSError, subprocess.TimeoutExpired, urllib.error.URLError):
+    except (ValueError, RuntimeError, KeyError, OSError, subprocess.TimeoutExpired):
         # Never print raw provider errors, configuration secrets or credentials.
         print("::error::Release halted. Inspect the last successful stage and native deployment status before recovery.")
         sys.exit(1)

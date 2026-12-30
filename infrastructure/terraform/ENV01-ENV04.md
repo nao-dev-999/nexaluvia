@@ -118,6 +118,6 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 ## Sonar 指摘に対する追加修正
 
 - DB rotation Lambda: AWS が VPC ENI 管理に要求する6アクションは Resource=* を維持し、東京リージョンかつ Lambda 関数コード由来ではない呼出しに限定する。関数自身の ARN に対する ENI 操作の明示 Deny を追加する。実環境で ENI 作成・削除とローテーションを確認する。
-- S3 gateway endpoint: アプリケーション用バケットへのアクセスは同一 AWS アカウントの主体に制限する。Gateway endpoint の Principal=* は AWS 仕様上必要。ECR レイヤー取得は AWS 管理の東京リージョンの starport bucket に対する GetObject のみ許可する。バケットポリシー自体の公開許可ではない。ECS image pull とアプリの S3 アクセスは実環境で確認する。
+- S3 gateway endpoint: アプリケーション用バケットへのアクセスは同一 AWS アカウントの主体に制限する。Gateway endpoint の Principal=* は AWS 仕様上必要。ECR レイヤー取得は AWS 管理の東京リージョンの starport bucket に対する GetObject のみ許可し、当該 VPC と HTTPS に限定する。バケットポリシー自体の公開許可ではない。ECS image pull とアプリの S3 アクセスは実環境で確認する。
 - リリース manifest 生成は標準入力・標準出力、リリース実行は検証済みの固定ファイル release-candidate.json を用いる。CLI で任意のファイルパスを指定できないようにした。ECR 昇格の commit/digest/アカウント/サービス名を再検査し、Docker オプションとイメージの境界を明示する。
 - ECS デプロイ待機と経理二者承認の関数を分割し、テストを追加。承認状態遷移と失敗時停止の条件は維持する。AWS への apply は未実施。
