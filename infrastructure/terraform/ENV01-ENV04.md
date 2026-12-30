@@ -85,3 +85,8 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - 各環境のAWS plan/apply/結合試験、正式ドメイン/商品/通知先/予算/認証情報、Identity Center/SCP/緊急ユーザーの組織管理、電話サービスに特有の抑制・全監視の重要度と集約の完全な照合。
 - メンテナンス時のRedis切替・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
 - API DBコネクションプールのSecret再取得、ログイン・ブラウザ・注文・メール送信・外部ファイル等の業務イベントは対応する業務機能の実装と合わせて検証する。BT0018以外の業務バッチ及び共通Spring Batch基盤は別WBS。本PRで全業務処理が稼働することは意味しない。
+
+## CI/CDとの境界（追加）
+- アプリ・ジョブのECSタスク定義は旧revisionを有効なまま残す。進行中のStep Functions実行が旧batch revisionで残りのタスクを起動できるよう、同一環境・同一batch familyのrevisionに絞ってRunTaskを許可する。旧revisionの棚卸し・終了済み実行への影響確認・退役は運用手順で管理する。
+- dev-buildのOIDCにECRのDescribeImagesを同一の既定リポジトリ範囲で追加。イメージのSHAタグ重複確認とdigest取得に使用する。
+- リリース候補の生成は `docker/release/README.md` を参照。管理画面未実装、実環境未構築、AWS用実入力未確定のため自動リリースはまだ有効化しない。

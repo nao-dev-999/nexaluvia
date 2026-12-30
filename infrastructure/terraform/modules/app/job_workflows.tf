@@ -39,7 +39,7 @@ resource "aws_iam_role_policy" "workflow" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["ecs:RunTask"], Resource = aws_ecs_task_definition.job["batch"].arn, Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.main.arn } } },
+      { Effect = "Allow", Action = ["ecs:RunTask"], Resource = "arn:aws:ecs:ap-northeast-1:${var.account_id}:task-definition/${local.name}-batch:*", Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.main.arn } } },
       { Effect = "Allow", Action = ["ecs:StopTask", "ecs:DescribeTasks"], Resource = "arn:aws:ecs:ap-northeast-1:${var.account_id}:task/${aws_ecs_cluster.main.name}/*" },
       { Effect = "Allow", Action = ["iam:PassRole"], Resource = [var.execution_role_arns["batch"], var.task_role_arns["batch"]], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } },
       { Effect = "Allow", Action = ["events:PutTargets", "events:PutRule", "events:DescribeRule"], Resource = "arn:aws:events:ap-northeast-1:${var.account_id}:rule/StepFunctionsGetEventsForECSTaskRule" },

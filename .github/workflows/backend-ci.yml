@@ -41,7 +41,7 @@ jobs:
       - name: Build and test
         env:
           NEXALUVIA_TEST_REDIS: 'true'
-        run: ./gradlew --no-daemon clean build
+        run: ./gradlew --no-daemon clean build :core:migrationDistribution
       - name: Verify PostgreSQL migrations
         shell: bash
         run: |
@@ -52,6 +52,7 @@ jobs:
           export NEXALUVIA_MIGRATION_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/nexaluvia
           trap 'docker compose -f ../docker/compose-db.yml down -v' EXIT
           docker compose -f ../docker/compose-db.yml up -d --wait
+          java -cp 'core/build/migration-distribution/classes:core/build/migration-distribution/lib/*' com.nexaluvia.core.migration.MigrationMain
           ./gradlew --no-daemon :core:dbTest
       - name: Verify OpenSearch Japanese analysis and alias switching
         shell: bash

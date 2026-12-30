@@ -11,6 +11,7 @@ resource "aws_cloudwatch_log_group" "job" {
 resource "aws_ecs_task_definition" "job" {
   for_each                 = local.jobs
   family                   = "${local.name}-${each.key}"
+  skip_destroy             = true # Running jobnets may launch another task on the old revision.
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = tostring(var.config.api_cpu)

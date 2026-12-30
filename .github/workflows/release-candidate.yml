@@ -1,0 +1,83 @@
+name: Release candidate
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts
+      - run: bash -n .github/scripts/build-candidate.sh && bash -n .github/scripts/publish-candidate.sh
+  candidate:
+    # No AWS access, secrets, or image publication for PRs. Enable only after review.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.RELEASE_CANDIDATE_ENABLED == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    environment: dev-build
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: release-candidate
+      cancel-in-progress: false
+    services:
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXALUVIA_TEST_REDIS: 'true'
+      CANDIDATE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and scan release candidate
+        env:
+          JAVA_RUNTIME_IMAGE: ${{ vars.JAVA_RUNTIME_IMAGE }}
+          NODE_RUNTIME_IMAGE: ${{ vars.NODE_RUNTIME_IMAGE }}
+          TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
+          RDS_CA_SHA256: ${{ vars.RDS_CA_SHA256 }}
+        run: bash .github/scripts/build-candidate.sh
+      - name: Publish immutable candidate images
+        env:
+          AWS_ROLE_ARN: ${{ vars.BUILD_ROLE_ARN }}
+        run: bash .github/scripts/publish-candidate.sh
+      - name: Record release metadata
+        run: |
+          echo '### Candidate image digests (not a deployable release)' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat release-candidate.json >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"

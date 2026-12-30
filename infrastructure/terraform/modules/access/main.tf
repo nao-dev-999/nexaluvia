@@ -120,7 +120,7 @@ resource "aws_iam_role_policy" "build" {
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
-      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"], Resource = [for s in ["www", "admin", "api", "batch", "migration", "work", "log-router"] : "arn:aws:ecr:ap-northeast-1:${local.account}:repository/ec-${s}"] }
+      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage", "ecr:DescribeImages", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"], Resource = [for s in ["www", "admin", "api", "batch", "migration", "work", "log-router"] : "arn:aws:ecr:ap-northeast-1:${local.account}:repository/ec-${s}"] }
     ]
   })
 }

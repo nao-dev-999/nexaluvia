@@ -171,6 +171,7 @@ resource "aws_cloudwatch_log_group" "main" {
 resource "aws_ecs_task_definition" "main" {
   for_each                 = local.services
   family                   = "${local.name}-${each.key}"
+  skip_destroy             = true # Keep previous task definitions for rollback.
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = tostring(each.value.cpu)
