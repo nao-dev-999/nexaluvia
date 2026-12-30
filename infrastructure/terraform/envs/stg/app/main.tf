@@ -12,7 +12,7 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
-  enable_edge_s3_logs          = var.enable_edge_s3_logs
+  enable_edge_s3_logs         = var.enable_edge_s3_logs
   enable_guardduty_alerts     = var.enable_guardduty_alerts
   vpn_id                      = try(data.terraform_remote_state.base.outputs.vpn_id, null)
   enable_job_schedules        = var.enable_job_schedules
