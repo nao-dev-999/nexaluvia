@@ -34,11 +34,11 @@ def handler(event, _context):
             SecretId=os.environ["SECRET_ARN"], VersionStage="AWSCURRENT")["SecretString"])
         if secret["username"] != "maintenance-operator" or not isinstance(secret["password"], str) or not secret["password"]:
             raise ValueError("Invalid maintenance credential")
-        with socket.create_connection((host, 6379), timeout=3) as raw:
-            with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls:
-                with tls.makefile("rwb") as stream:
-                    command(stream, "AUTH", "maintenance-operator", secret["password"])
-                    command(stream, "SET", KEY, "1" if enabled else "0")
+        with (socket.create_connection((host, 6379), timeout=3) as raw,
+              ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls,
+              tls.makefile("rwb") as stream):
+            command(stream, "AUTH", "maintenance-operator", secret["password"])
+            command(stream, "SET", KEY, "1" if enabled else "0")
     except Exception:
         # Do not expose the secret or raw infrastructure exception in Lambda logs.
         raise RuntimeError("Screen maintenance update failed") from None

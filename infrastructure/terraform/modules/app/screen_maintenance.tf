@@ -9,6 +9,7 @@ variable "screen_maintenance_secret_arn" {
 locals {
   screen_maintenance_enabled = var.screen_maintenance_secret_arn != null
   screen_maintenance_name    = "${local.name}-screen-maintenance"
+  maintenance_eni_actions    = ["ec2:CreateNetworkInterface", "ec2:DescribeNetworkInterfaces", "ec2:DeleteNetworkInterface", "ec2:AssignPrivateIpAddresses", "ec2:UnassignPrivateIpAddresses", "ec2:DescribeSubnets"]
 }
 data "archive_file" "screen_maintenance" {
   count       = local.screen_maintenance_enabled ? 1 : 0
@@ -67,7 +68,10 @@ resource "aws_iam_role_policy" "screen_maintenance" {
     Statement = [
       { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = var.screen_maintenance_secret_arn },
       { Effect = "Allow", Action = "kms:Decrypt", Resource = var.data_key_arn, Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.ap-northeast-1.amazonaws.com", "kms:EncryptionContext:SecretARN" = var.screen_maintenance_secret_arn } } },
-      { Effect = "Allow", Action = ["ec2:CreateNetworkInterface", "ec2:DescribeNetworkInterfaces", "ec2:DeleteNetworkInterface", "ec2:AssignPrivateIpAddresses", "ec2:UnassignPrivateIpAddresses", "ec2:DescribeSubnets"], Resource = "*" },
+      # AWS requires all-resource ENI permissions for Lambda VPC attachment.
+      # Function code itself must never exercise these privileges.
+      { Effect = "Allow", Action = local.maintenance_eni_actions, Resource = "*", Condition = { StringEquals = { "aws:RequestedRegion" = "ap-northeast-1" }, Null = { "lambda:SourceFunctionArn" = "true" } } },
+      { Effect = "Deny", Action = concat(local.maintenance_eni_actions, ["ec2:DetachNetworkInterface"]), Resource = "*", Condition = { ArnEquals = { "lambda:SourceFunctionArn" = "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:${local.screen_maintenance_name}" } } },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.screen_maintenance[0].arn}:*" }
     ]
   })
@@ -91,6 +95,12 @@ resource "aws_lambda_function" "screen_maintenance" {
     variables = {
       REDIS_HOST = var.endpoints.cache
       SECRET_ARN = var.screen_maintenance_secret_arn
+    }
+  }
+  lifecycle {
+    precondition {
+      condition     = startswith(var.screen_maintenance_secret_arn, "arn:aws:secretsmanager:ap-northeast-1:${var.account_id}:secret:")
+      error_message = "Screen maintenance secret must belong to this environment account."
     }
   }
   depends_on = [aws_iam_role_policy.screen_maintenance]
