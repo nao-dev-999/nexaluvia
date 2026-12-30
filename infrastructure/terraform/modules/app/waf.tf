@@ -1,35 +1,35 @@
 resource "aws_wafv2_ip_set" "viewer" {
-  provider = aws.global
-  count = var.environment == "prod" ? 0 : 1
-  name = "${local.name}-viewer"
-  scope = "CLOUDFRONT"
+  provider           = aws.global
+  count              = var.environment == "prod" ? 0 : 1
+  name               = "${local.name}-viewer"
+  scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
-  addresses = sort(tolist(var.viewer_cidrs))
+  addresses          = sort(tolist(var.viewer_cidrs))
 }
 resource "aws_wafv2_ip_set" "webhook" {
-  provider = aws.global
-  count = length(var.webhook_cidrs) == 0 ? 0 : 1
-  name = "${local.name}-webhook"
-  scope = "CLOUDFRONT"
+  provider           = aws.global
+  count              = length(var.webhook_cidrs) == 0 ? 0 : 1
+  name               = "${local.name}-webhook"
+  scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
-  addresses = sort(tolist(var.webhook_cidrs))
+  addresses          = sort(tolist(var.webhook_cidrs))
 }
 resource "aws_wafv2_web_acl" "main" {
   provider = aws.global
-  name = local.name
-  scope = "CLOUDFRONT"
+  name     = local.name
+  scope    = "CLOUDFRONT"
   default_action {
     allow {}
   }
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name = local.name
-    sampled_requests_enabled = false
+    metric_name                = local.name
+    sampled_requests_enabled   = false
   }
   dynamic "rule" {
     for_each = var.environment == "prod" ? [] : [1]
     content {
-      name = "nonprod-allowlist"
+      name     = "nonprod-allowlist"
       priority = 0
       action {
         block {}
@@ -37,19 +37,19 @@ resource "aws_wafv2_web_acl" "main" {
       statement {
         not_statement {
           statement {
-            ip_set_reference_statement {arn = aws_wafv2_ip_set.viewer[0].arn}
+            ip_set_reference_statement { arn = aws_wafv2_ip_set.viewer[0].arn }
           }
         }
       }
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name = "${local.name}-allowlist"
-        sampled_requests_enabled = false
+        metric_name                = "${local.name}-allowlist"
+        sampled_requests_enabled   = false
       }
     }
   }
   rule {
-    name = "block-direct-api"
+    name     = "block-direct-api"
     priority = 1
     action {
       block {}
@@ -58,14 +58,14 @@ resource "aws_wafv2_web_acl" "main" {
       and_statement {
         statement {
           byte_match_statement {
-            search_string = "/v1/"
+            search_string         = "/v1/"
             positional_constraint = "STARTS_WITH"
             field_to_match {
               uri_path {}
             }
             text_transformation {
-                  priority = 0
-              type = "URL_DECODE"
+              priority = 0
+              type     = "URL_DECODE"
             }
           }
         }
@@ -73,14 +73,14 @@ resource "aws_wafv2_web_acl" "main" {
           not_statement {
             statement {
               byte_match_statement {
-                search_string = "/v1/webhooks/"
+                search_string         = "/v1/webhooks/"
                 positional_constraint = "STARTS_WITH"
                 field_to_match {
                   uri_path {}
                 }
                 text_transformation {
                   priority = 0
-                  type = "URL_DECODE"
+                  type     = "URL_DECODE"
                 }
               }
             }
@@ -90,12 +90,12 @@ resource "aws_wafv2_web_acl" "main" {
     }
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name = "${local.name}-direct-api"
-      sampled_requests_enabled = false
+      metric_name                = "${local.name}-direct-api"
+      sampled_requests_enabled   = false
     }
   }
   rule {
-    name = "webhook-post-only"
+    name     = "webhook-post-only"
     priority = 2
     action {
       block {}
@@ -104,14 +104,14 @@ resource "aws_wafv2_web_acl" "main" {
       and_statement {
         statement {
           byte_match_statement {
-            search_string = "/v1/webhooks/"
+            search_string         = "/v1/webhooks/"
             positional_constraint = "STARTS_WITH"
             field_to_match {
               uri_path {}
             }
             text_transformation {
-                  priority = 0
-              type = "URL_DECODE"
+              priority = 0
+              type     = "URL_DECODE"
             }
           }
         }
@@ -119,14 +119,14 @@ resource "aws_wafv2_web_acl" "main" {
           not_statement {
             statement {
               byte_match_statement {
-                search_string = "POST"
+                search_string         = "POST"
                 positional_constraint = "EXACTLY"
                 field_to_match {
                   method {}
                 }
                 text_transformation {
                   priority = 0
-                  type = "NONE"
+                  type     = "NONE"
                 }
               }
             }
@@ -136,14 +136,14 @@ resource "aws_wafv2_web_acl" "main" {
     }
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name = "${local.name}-webhook-method"
-      sampled_requests_enabled = false
+      metric_name                = "${local.name}-webhook-method"
+      sampled_requests_enabled   = false
     }
   }
   dynamic "rule" {
     for_each = length(var.webhook_cidrs) > 0 ? [1] : []
     content {
-      name = "webhook-source"
+      name     = "webhook-source"
       priority = 3
       action {
         block {}
@@ -152,21 +152,21 @@ resource "aws_wafv2_web_acl" "main" {
         and_statement {
           statement {
             byte_match_statement {
-              search_string = "/v1/webhooks/"
+              search_string         = "/v1/webhooks/"
               positional_constraint = "STARTS_WITH"
               field_to_match {
                 uri_path {}
               }
               text_transformation {
-                  priority = 0
-                type = "URL_DECODE"
+                priority = 0
+                type     = "URL_DECODE"
               }
             }
           }
           statement {
             not_statement {
               statement {
-                ip_set_reference_statement {arn = aws_wafv2_ip_set.webhook[0].arn}
+                ip_set_reference_statement { arn = aws_wafv2_ip_set.webhook[0].arn }
               }
             }
           }
@@ -174,13 +174,13 @@ resource "aws_wafv2_web_acl" "main" {
       }
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name = "${local.name}-webhook-source"
-        sampled_requests_enabled = false
+        metric_name                = "${local.name}-webhook-source"
+        sampled_requests_enabled   = false
       }
     }
   }
   rule {
-    name = "rate"
+    name     = "rate"
     priority = 5
     action {
       dynamic "block" {
@@ -194,21 +194,21 @@ resource "aws_wafv2_web_acl" "main" {
     }
     statement {
       rate_based_statement {
-        limit = 2000
-        aggregate_key_type = "IP"
+        limit                 = 2000
+        aggregate_key_type    = "IP"
         evaluation_window_sec = 300
         scope_down_statement {
           not_statement {
             statement {
               byte_match_statement {
-                search_string = "/v1/webhooks/"
+                search_string         = "/v1/webhooks/"
                 positional_constraint = "STARTS_WITH"
                 field_to_match {
                   uri_path {}
                 }
                 text_transformation {
                   priority = 0
-                  type = "URL_DECODE"
+                  type     = "URL_DECODE"
                 }
               }
             }
@@ -218,14 +218,14 @@ resource "aws_wafv2_web_acl" "main" {
     }
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name = "${local.name}-rate"
-      sampled_requests_enabled = false
+      metric_name                = "${local.name}-rate"
+      sampled_requests_enabled   = false
     }
   }
   dynamic "rule" {
     for_each = { AWSManagedRulesAmazonIpReputationList = 10, AWSManagedRulesCommonRuleSet = 20, AWSManagedRulesKnownBadInputsRuleSet = 30, AWSManagedRulesSQLiRuleSet = 40 }
     content {
-      name = rule.key
+      name     = rule.key
       priority = rule.value
       override_action {
         dynamic "none" {
@@ -239,7 +239,7 @@ resource "aws_wafv2_web_acl" "main" {
       }
       statement {
         managed_rule_group_statement {
-          name = rule.key
+          name        = rule.key
           vendor_name = "AWS"
           dynamic "rule_action_override" {
             for_each = rule.key == "AWSManagedRulesCommonRuleSet" ? ["SizeRestrictions_BODY"] : []
@@ -254,21 +254,21 @@ resource "aws_wafv2_web_acl" "main" {
       }
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name = rule.key
-        sampled_requests_enabled = false
+        metric_name                = rule.key
+        sampled_requests_enabled   = false
       }
     }
   }
 }
 
 resource "aws_cloudwatch_log_group" "waf" {
-  provider = aws.global
-  name = "aws-waf-logs-${local.name}"
+  provider          = aws.global
+  name              = "aws-waf-logs-${local.name}"
   retention_in_days = 365
 }
 resource "aws_wafv2_web_acl_logging_configuration" "main" {
-  provider = aws.global
-  resource_arn = aws_wafv2_web_acl.main.arn
+  provider                = aws.global
+  resource_arn            = aws_wafv2_web_acl.main.arn
   log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
   redacted_fields {
     single_header { name = "authorization" }

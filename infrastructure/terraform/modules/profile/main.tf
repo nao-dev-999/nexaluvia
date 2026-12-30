@@ -18,7 +18,7 @@ locals {
   small     = contains(["dev", "test"], var.environment)
   single    = var.environment == "dev" || (var.environment == "stg" && !var.load_test)
   protected = contains(["prod", "test"], var.environment)
-  config    = {
+  config = {
     cidr                = { prod = "10.10.0.0/16", test = "10.20.0.0/16", dev = "10.30.0.0/16", stg = "10.40.0.0/16" }[var.environment]
     nat_count           = local.small ? 1 : 2
     db_class            = local.small ? "db.t4g.medium" : "db.r8g.xlarge"

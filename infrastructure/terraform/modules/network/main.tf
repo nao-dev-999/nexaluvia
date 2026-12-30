@@ -8,8 +8,8 @@ variable "cloudfront_sg_id" {
   default = null
 }
 locals {
-  name    = "ec-${var.environment}"
-  azs     = ["apne1-az4", "apne1-az1"]
+  name = "ec-${var.environment}"
+  azs  = ["apne1-az4", "apne1-az1"]
   subnets = {
     public-a = { az = 0, cidr = cidrsubnet(var.cidr, 8, 0), tier = "public" }
     public-c = { az = 1, cidr = cidrsubnet(var.cidr, 8, 1), tier = "public" }

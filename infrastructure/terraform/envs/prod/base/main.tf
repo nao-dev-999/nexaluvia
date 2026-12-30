@@ -19,20 +19,20 @@ variable "cloudfront_sg_id" {
   default = null
 }
 module "network" {
-  account_id = var.account_id
-  vpn = var.vpn
+  account_id         = var.account_id
+  vpn                = var.vpn
   encryption_monitor = var.encryption_monitor
-  bucket_prefix = var.bucket_prefix
-  source           = "../../../modules/network"
-  environment      = local.environment
-  cidr             = module.profile.config.cidr
-  nat_count        = module.profile.config.nat_count
-  office_cidrs     = var.office_cidrs
-  sftp_cidrs       = var.sftp_cidrs
-  cloudfront_sg_id = var.cloudfront_sg_id
+  bucket_prefix      = var.bucket_prefix
+  source             = "../../../modules/network"
+  environment        = local.environment
+  cidr               = module.profile.config.cidr
+  nat_count          = module.profile.config.nat_count
+  office_cidrs       = var.office_cidrs
+  sftp_cidrs         = var.sftp_cidrs
+  cloudfront_sg_id   = var.cloudfront_sg_id
 }
 module "keys" {
-  providers = { aws = aws, aws.osaka = aws.osaka }
+  providers   = { aws = aws, aws.osaka = aws.osaka }
   source      = "../../../modules/keys"
   environment = local.environment
 }
@@ -51,30 +51,30 @@ variable "secret_arns" {
   default = {}
 }
 module "identity" {
-  bucket_prefix = var.bucket_prefix
-  mfa_key_arn = module.keys.keys.mfa
+  bucket_prefix          = var.bucket_prefix
+  mfa_key_arn            = module.keys.keys.mfa
   runtime_db_secret_arns = var.runtime_db_secret_arns
-  source      = "../../../modules/identity"
-  environment = local.environment
-  account_id  = var.account_id
-  key_arn     = module.keys.keys.data
-  secret_arns = var.secret_arns
+  source                 = "../../../modules/identity"
+  environment            = local.environment
+  account_id             = var.account_id
+  key_arn                = module.keys.keys.data
+  secret_arns            = var.secret_arns
 }
 output "execution_role_arns" { value = module.identity.execution_role_arns }
 output "task_role_arns" { value = module.identity.task_role_arns }
 
 variable "vpn" {
   type = object({
-    enabled = optional(bool, false)
-    customer_gateway_ip = optional(string)
+    enabled              = optional(bool, false)
+    customer_gateway_ip  = optional(string)
     customer_gateway_asn = optional(number)
-    office_cidrs = optional(set(string), [])
-    static_routes_only = optional(bool, false)
+    office_cidrs         = optional(set(string), [])
+    static_routes_only   = optional(bool, false)
   })
   default = {}
 }
 variable "encryption_monitor" {
-  type = bool
+  type    = bool
   default = true
 }
 output "vpn_id" { value = module.network.vpn_id }
@@ -82,6 +82,6 @@ output "vpn_id" { value = module.network.vpn_id }
 output "replica_keys" { value = module.keys.replica_keys }
 
 variable "runtime_db_secret_arns" {
-  type = map(string)
+  type    = map(string)
   default = {}
 }

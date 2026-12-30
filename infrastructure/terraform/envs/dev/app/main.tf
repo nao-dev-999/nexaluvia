@@ -12,28 +12,28 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
-  publish_dns = var.publish_dns
-  enable_shutdown_schedule = var.enable_shutdown_schedule
+  publish_dns                 = var.publish_dns
+  enable_shutdown_schedule    = var.enable_shutdown_schedule
   database_cluster_identifier = "ec-${local.environment}"
-  alert_emails = var.alert_emails
-  providers = { aws = aws, aws.global = aws.global }
-  public_zone_id = var.public_zone_id
-  account_id = var.account_id
-  bucket_names = data.terraform_remote_state.data.outputs.bucket_names
-  viewer_cidrs = var.viewer_cidrs
-  webhook_cidrs = var.webhook_cidrs
-  waf_block = var.waf_block
-  source              = "../../../modules/app"
-  environment         = local.environment
-  config              = module.profile.config
-  network             = data.terraform_remote_state.base.outputs.network
-  endpoints           = data.terraform_remote_state.data.outputs.endpoints
-  hosts               = var.hosts
-  office_cidrs        = var.office_cidrs
-  images              = var.images
-  execution_role_arns = data.terraform_remote_state.base.outputs.execution_role_arns
-  task_role_arns = data.terraform_remote_state.base.outputs.task_role_arns
-  secret_arns         = var.secret_arns
+  alert_emails                = var.alert_emails
+  providers                   = { aws = aws, aws.global = aws.global }
+  public_zone_id              = var.public_zone_id
+  account_id                  = var.account_id
+  bucket_names                = data.terraform_remote_state.data.outputs.bucket_names
+  viewer_cidrs                = var.viewer_cidrs
+  webhook_cidrs               = var.webhook_cidrs
+  waf_block                   = var.waf_block
+  source                      = "../../../modules/app"
+  environment                 = local.environment
+  config                      = module.profile.config
+  network                     = data.terraform_remote_state.base.outputs.network
+  endpoints                   = data.terraform_remote_state.data.outputs.endpoints
+  hosts                       = var.hosts
+  office_cidrs                = var.office_cidrs
+  images                      = var.images
+  execution_role_arns         = data.terraform_remote_state.base.outputs.execution_role_arns
+  task_role_arns              = data.terraform_remote_state.base.outputs.task_role_arns
+  secret_arns                 = var.secret_arns
 }
 output "alb_arn" { value = module.app.alb_arn }
 output "alb_dns_name" { value = module.app.alb_dns_name }
@@ -41,33 +41,33 @@ output "cluster_name" { value = module.app.cluster_name }
 
 variable "public_zone_id" { type = string }
 variable "viewer_cidrs" {
-  type = set(string)
+  type    = set(string)
   default = []
 }
 variable "webhook_cidrs" {
-  type = set(string)
+  type    = set(string)
   default = []
 }
 variable "waf_block" {
-  type = bool
+  type    = bool
   default = false
 }
 output "distribution_arn" { value = module.app.distribution_arn }
 output "distribution_id" { value = module.app.distribution_id }
 
 variable "alert_emails" {
-  type = set(string)
+  type    = set(string)
   default = []
 }
 
 variable "enable_shutdown_schedule" {
-  type = bool
+  type    = bool
   default = false
 }
 output "job_task_definition_arns" { value = module.app.job_task_definition_arns }
 
 variable "publish_dns" {
-  type = bool
+  type    = bool
   default = false
 }
 

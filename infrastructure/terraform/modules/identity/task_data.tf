@@ -1,10 +1,10 @@
 variable "bucket_prefix" { type = string }
 variable "mfa_key_arn" { type = string }
 variable "runtime_db_secret_arns" {
-  type = map(string)
+  type    = map(string)
   default = {}
   validation {
-    condition = alltrue([for k, a in var.runtime_db_secret_arns : contains(["api", "batch", "migration"], k) && can(regex("^arn:aws:secretsmanager:", a))])
+    condition     = alltrue([for k, a in var.runtime_db_secret_arns : contains(["api", "batch", "migration"], k) && can(regex("^arn:aws:secretsmanager:", a))])
     error_message = "Specify only the exact database secret ARNs for API, batch and migration."
   }
 }
@@ -12,7 +12,7 @@ locals {
   buckets = { for k in ["images", "files", "oplogs", "logs"] : k => "arn:aws:s3:::${var.bucket_prefix}-${var.environment}-${k}" }
   prefix_access = {
     admin = [{ bucket = "images", prefixes = ["products/", "features/"], actions = ["s3:PutObject", "s3:AbortMultipartUpload"] }]
-    api = [{ bucket = "files", prefixes = ["import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] }]
+    api   = [{ bucket = "files", prefixes = ["import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] }]
     batch = [
       { bucket = "files", prefixes = ["inbound/", "work/", "outbound/", "report/", "import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] },
       { bucket = "oplogs", prefixes = ["operation/"], actions = ["s3:PutObject", "s3:AbortMultipartUpload"] },
@@ -25,53 +25,53 @@ data "aws_iam_policy_document" "task_s3" {
   dynamic "statement" {
     for_each = each.value
     content {
-      actions = statement.value.actions
+      actions   = statement.value.actions
       resources = [for prefix in statement.value.prefixes : "${local.buckets[statement.value.bucket]}/${prefix}*"]
     }
   }
   dynamic "statement" {
     for_each = each.value
     content {
-      actions = ["s3:ListBucket"]
+      actions   = ["s3:ListBucket"]
       resources = [local.buckets[statement.value.bucket]]
       condition {
-        test = "StringLike"
+        test     = "StringLike"
         variable = "s3:prefix"
-        values = [for prefix in statement.value.prefixes : "${prefix}*"]
+        values   = [for prefix in statement.value.prefixes : "${prefix}*"]
       }
     }
   }
   dynamic "statement" {
     for_each = contains(["api", "batch"], each.key) ? [1] : []
     content {
-      actions = ["kms:Decrypt", "kms:GenerateDataKey"]
+      actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
       resources = [var.key_arn]
       condition {
-        test = "StringEquals"
+        test     = "StringEquals"
         variable = "kms:ViaService"
-        values = ["s3.ap-northeast-1.amazonaws.com"]
+        values   = ["s3.ap-northeast-1.amazonaws.com"]
       }
     }
   }
 }
 resource "aws_iam_role_policy" "task_s3" {
   for_each = local.prefix_access
-  name = "data-prefixes"
-  role = aws_iam_role.task[each.key].id
-  policy = data.aws_iam_policy_document.task_s3[each.key].json
+  name     = "data-prefixes"
+  role     = aws_iam_role.task[each.key].id
+  policy   = data.aws_iam_policy_document.task_s3[each.key].json
 }
 resource "aws_iam_role_policy" "mfa" {
   name = "mfa-key"
   role = aws_iam_role.task["api"].id
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey"], Resource = var.mfa_key_arn }]
   })
 }
 resource "aws_iam_role_policy" "runtime_db" {
   for_each = var.runtime_db_secret_arns
-  name = "database-secret"
-  role = aws_iam_role.task[each.key].id
+  name     = "database-secret"
+  role     = aws_iam_role.task[each.key].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

@@ -41,8 +41,8 @@ resource "aws_rds_cluster_parameter_group" "main" {
     }
   }
   parameter {
-    name = "rds.logical_replication"
-    value = "0"
+    name         = "rds.logical_replication"
+    value        = "0"
     apply_method = "pending-reboot"
   }
   parameter {
@@ -79,9 +79,9 @@ resource "aws_rds_cluster_instance" "main" {
   engine                          = aws_rds_cluster.main.engine
   engine_version                  = aws_rds_cluster.main.engine_version
   publicly_accessible             = false
-  auto_minor_version_upgrade = false
-  monitoring_interval = 60
-  monitoring_role_arn = aws_iam_role.rds_monitor.arn
+  auto_minor_version_upgrade      = false
+  monitoring_interval             = 60
+  monitoring_role_arn             = aws_iam_role.rds_monitor.arn
   db_subnet_group_name            = aws_db_subnet_group.main.name
   performance_insights_enabled    = true
   performance_insights_kms_key_id = var.key_arn
@@ -148,7 +148,7 @@ resource "aws_opensearch_domain" "main" {
     tls_security_policy = "Policy-Min-TLS-1-2-2019-07"
   }
   access_policies = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { AWS = sort(tolist(var.search_role_arns)) }

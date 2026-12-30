@@ -25,7 +25,7 @@ jobs:
         with:
           terraform_version: '1.14.3'
           terraform_wrapper: false
-      - run: terraform fmt -recursive -diff
+      - run: terraform fmt -check -recursive -diff
       - run: terraform -chdir=modules/profile init -backend=false -input=false
       - run: terraform -chdir=modules/profile test
   validate:

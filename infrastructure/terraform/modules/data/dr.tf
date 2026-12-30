@@ -1,51 +1,51 @@
 terraform {
   required_providers {
     aws = {
-      source = "hashicorp/aws"
+      source                = "hashicorp/aws"
       configuration_aliases = [aws.osaka]
     }
   }
 }
 variable "replica_key_arn" {
-  type = string
+  type    = string
   default = null
 }
 locals {
   replicated_buckets = var.environment == "prod" ? toset(["images", "files", "archive", "oplogs"]) : toset([])
 }
 resource "aws_backup_vault" "tokyo" {
-  count = var.environment == "prod" ? 1 : 0
-  name = local.name
+  count       = var.environment == "prod" ? 1 : 0
+  name        = local.name
   kms_key_arn = var.key_arn
   lifecycle { prevent_destroy = true }
 }
 resource "aws_backup_vault" "osaka" {
-  provider = aws.osaka
-  count = var.environment == "prod" ? 1 : 0
-  name = local.name
+  provider    = aws.osaka
+  count       = var.environment == "prod" ? 1 : 0
+  name        = local.name
   kms_key_arn = var.replica_key_arn
   lifecycle { prevent_destroy = true }
 }
 resource "aws_iam_role" "backup" {
   count = var.environment == "prod" ? 1 : 0
-  name = "${local.name}-backup"
+  name  = "${local.name}-backup"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "backup.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
 resource "aws_iam_role_policy_attachment" "backup" {
-  count = var.environment == "prod" ? 1 : 0
-  role = aws_iam_role.backup[0].name
+  count      = var.environment == "prod" ? 1 : 0
+  role       = aws_iam_role.backup[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup"
 }
 resource "aws_backup_plan" "main" {
   count = var.environment == "prod" ? 1 : 0
-  name = local.name
+  name  = local.name
   rule {
-    rule_name = "daily-aurora-copy"
+    rule_name         = "daily-aurora-copy"
     target_vault_name = aws_backup_vault.tokyo[0].name
-    schedule = "cron(0 18 * * ? *)"
+    schedule          = "cron(0 18 * * ? *)"
     lifecycle { delete_after = 7 }
     copy_action {
       destination_vault_arn = aws_backup_vault.osaka[0].arn
@@ -54,53 +54,53 @@ resource "aws_backup_plan" "main" {
   }
 }
 resource "aws_backup_selection" "aurora" {
-  count = var.environment == "prod" ? 1 : 0
-  name = "aurora"
-  plan_id = aws_backup_plan.main[0].id
+  count        = var.environment == "prod" ? 1 : 0
+  name         = "aurora"
+  plan_id      = aws_backup_plan.main[0].id
   iam_role_arn = aws_iam_role.backup[0].arn
-  resources = [aws_rds_cluster.main.arn]
-  depends_on = [aws_iam_role_policy_attachment.backup]
+  resources    = [aws_rds_cluster.main.arn]
+  depends_on   = [aws_iam_role_policy_attachment.backup]
 }
 resource "aws_s3_bucket" "replica" {
-  provider = aws.osaka
-  for_each = local.replicated_buckets
-  bucket = "${var.bucket_prefix}-${var.environment}-${each.key}-osaka"
+  provider            = aws.osaka
+  for_each            = local.replicated_buckets
+  bucket              = "${var.bucket_prefix}-${var.environment}-${each.key}-osaka"
   object_lock_enabled = each.key == "oplogs"
   lifecycle { prevent_destroy = true }
 }
 resource "aws_s3_bucket_public_access_block" "replica" {
-  provider = aws.osaka
-  for_each = aws_s3_bucket.replica
-  bucket = each.value.id
-  block_public_acls = true
-  block_public_policy = true
-  ignore_public_acls = true
+  provider                = aws.osaka
+  for_each                = aws_s3_bucket.replica
+  bucket                  = each.value.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
   restrict_public_buckets = true
 }
 resource "aws_s3_bucket_versioning" "replica" {
   provider = aws.osaka
   for_each = aws_s3_bucket.replica
-  bucket = each.value.id
+  bucket   = each.value.id
   versioning_configuration { status = "Enabled" }
 }
 resource "aws_s3_bucket_server_side_encryption_configuration" "replica" {
   provider = aws.osaka
   for_each = aws_s3_bucket.replica
-  bucket = each.value.id
+  bucket   = each.value.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = each.key == "images" ? "AES256" : "aws:kms"
+      sse_algorithm     = each.key == "images" ? "AES256" : "aws:kms"
       kms_master_key_id = each.key == "images" ? null : var.replica_key_arn
     }
   }
 }
 resource "aws_s3_bucket_object_lock_configuration" "replica" {
   provider = aws.osaka
-  count = var.environment == "prod" ? 1 : 0
-  bucket = aws_s3_bucket.replica["oplogs"].id
+  count    = var.environment == "prod" ? 1 : 0
+  bucket   = aws_s3_bucket.replica["oplogs"].id
   rule {
     default_retention {
-      mode = "COMPLIANCE"
+      mode  = "COMPLIANCE"
       years = 5
     }
   }
@@ -108,15 +108,15 @@ resource "aws_s3_bucket_object_lock_configuration" "replica" {
 }
 resource "aws_iam_role" "replication" {
   count = var.environment == "prod" ? 1 : 0
-  name = "${local.name}-s3-replication"
+  name  = "${local.name}-s3-replication"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "s3.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
 resource "aws_iam_role_policy" "replication" {
   count = var.environment == "prod" ? 1 : 0
-  role = aws_iam_role.replication[0].id
+  role  = aws_iam_role.replication[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -130,11 +130,11 @@ resource "aws_iam_role_policy" "replication" {
 }
 resource "aws_s3_bucket_replication_configuration" "main" {
   for_each = local.replicated_buckets
-  bucket = aws_s3_bucket.main[each.key].id
-  role = aws_iam_role.replication[0].arn
+  bucket   = aws_s3_bucket.main[each.key].id
+  role     = aws_iam_role.replication[0].arn
   rule {
-    id = "osaka"
-    status = "Enabled"
+    id       = "osaka"
+    status   = "Enabled"
     priority = 1
     filter {}
     delete_marker_replication { status = "Disabled" }

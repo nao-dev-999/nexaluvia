@@ -3,10 +3,10 @@ variable "aurora_engine_version" { type = string }
 variable "final_snapshot_identifier" { type = string }
 variable "cache_user_group_id" { type = string }
 module "data" {
-  alert_topic_arn = var.alert_topic_arn
-  providers = { aws = aws, aws.osaka = aws.osaka }
-  replica_key_arn = try(data.terraform_remote_state.base.outputs.replica_keys.data, null)
-  distribution_arn = var.distribution_arn
+  alert_topic_arn           = var.alert_topic_arn
+  providers                 = { aws = aws, aws.osaka = aws.osaka }
+  replica_key_arn           = try(data.terraform_remote_state.base.outputs.replica_keys.data, null)
+  distribution_arn          = var.distribution_arn
   source                    = "../../../modules/data"
   environment               = local.environment
   config                    = module.profile.config
@@ -17,17 +17,17 @@ module "data" {
   aurora_engine_version     = var.aurora_engine_version
   final_snapshot_identifier = var.final_snapshot_identifier
   cache_user_group_id       = var.cache_user_group_id
-  search_role_arns = [for k in ["api", "batch"] : data.terraform_remote_state.base.outputs.task_role_arns[k]]
+  search_role_arns          = [for k in ["api", "batch"] : data.terraform_remote_state.base.outputs.task_role_arns[k]]
 }
 output "endpoints" { value = module.data.endpoints }
 output "bucket_names" { value = module.data.bucket_names }
 
 variable "distribution_arn" {
-  type = string
+  type    = string
   default = null
 }
 
 variable "alert_topic_arn" {
-  type = string
+  type    = string
   default = null
 }

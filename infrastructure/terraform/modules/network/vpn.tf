@@ -1,10 +1,10 @@
 variable "vpn" {
   type = object({
-    enabled = optional(bool, false)
-    customer_gateway_ip = optional(string)
+    enabled              = optional(bool, false)
+    customer_gateway_ip  = optional(string)
     customer_gateway_asn = optional(number)
-    office_cidrs = optional(set(string), [])
-    static_routes_only = optional(bool, false)
+    office_cidrs         = optional(set(string), [])
+    static_routes_only   = optional(bool, false)
   })
   default = {}
   validation {
@@ -30,14 +30,14 @@ resource "aws_vpn_gateway" "main" {
   tags   = { Name = local.name }
 }
 resource "aws_vpn_connection" "main" {
-  count                   = var.vpn.enabled ? 1 : 0
-  vpn_gateway_id          = aws_vpn_gateway.main[0].id
-  customer_gateway_id     = aws_customer_gateway.main[0].id
-  type                    = "ipsec.1"
-  static_routes_only      = var.vpn.static_routes_only
-  preshared_key_storage   = "SecretsManager"
-  tunnel1_ike_versions    = ["ikev2"]
-  tunnel2_ike_versions    = ["ikev2"]
+  count                                = var.vpn.enabled ? 1 : 0
+  vpn_gateway_id                       = aws_vpn_gateway.main[0].id
+  customer_gateway_id                  = aws_customer_gateway.main[0].id
+  type                                 = "ipsec.1"
+  static_routes_only                   = var.vpn.static_routes_only
+  preshared_key_storage                = "SecretsManager"
+  tunnel1_ike_versions                 = ["ikev2"]
+  tunnel2_ike_versions                 = ["ikev2"]
   tunnel1_phase1_encryption_algorithms = ["AES256"]
   tunnel2_phase1_encryption_algorithms = ["AES256"]
   tunnel1_phase2_encryption_algorithms = ["AES256"]

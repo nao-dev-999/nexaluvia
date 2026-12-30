@@ -33,8 +33,8 @@ backend.hcl.example を元に Git 管理外で入力する。State に対する�
 - static 退役タグはリリース後7日間の切戻し期間が経過してから付ける。S3 lifecycleの期間はタグ付与時からではなくオブジェクトの作成時から数える。archiveの注文月基準の削除は別途運用設計に従う。
 
 ## 検証
-GitHub Actions は AWS 認証なしで profile の terraform test と、全12 root の init -backend=false / validate を行う。fmt 差分はCIログに出力する。実環境plan/applyは対象外。
-初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。改修後CI結果はPRのチェックで確認する。
+GitHub Actions は AWS 認証なしで profile の terraform test と、全12 root の init -backend=false / validate を行う。fmt -check で未整形の差分を検出する。実環境plan/applyは対象外。
+初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。改修後はprofile test・12 root validateが成功。整形チェックを追加した最終コミットのCI結果はPRのチェックで確認する。
 
 ## 未実装・設計差分（全環境共通、完了扱い不可）
 - 社内DNSフォワーダー/Route 53 Resolver、セキュリティグループ切替及びOAC許可の実環境検証。
