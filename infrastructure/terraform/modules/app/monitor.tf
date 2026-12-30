@@ -110,3 +110,5 @@ resource "aws_sns_topic_policy" "alert" {
     ]
   })
 }
+
+output "alert_topic_arn" { value = aws_sns_topic.alert.arn }

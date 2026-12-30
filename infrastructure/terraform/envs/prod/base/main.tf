@@ -51,6 +51,9 @@ variable "secret_arns" {
   default = {}
 }
 module "identity" {
+  bucket_prefix = var.bucket_prefix
+  mfa_key_arn = module.keys.keys.mfa
+  runtime_db_secret_arns = var.runtime_db_secret_arns
   source      = "../../../modules/identity"
   environment = local.environment
   account_id  = var.account_id
@@ -77,3 +80,8 @@ variable "encryption_monitor" {
 output "vpn_id" { value = module.network.vpn_id }
 
 output "replica_keys" { value = module.keys.replica_keys }
+
+variable "runtime_db_secret_arns" {
+  type = map(string)
+  default = {}
+}

@@ -70,3 +70,5 @@ variable "publish_dns" {
   type = bool
   default = false
 }
+
+output "alert_topic_arn" { value = module.app.alert_topic_arn }
