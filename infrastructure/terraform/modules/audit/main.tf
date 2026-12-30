@@ -122,3 +122,40 @@ resource "aws_config_configuration_recorder_status" "main" {
   depends_on = [aws_config_delivery_channel.main, aws_iam_role_policy_attachment.config]
 }
 output "detector_id" { value = aws_guardduty_detector.main.id }
+
+resource "aws_s3_bucket_lifecycle_configuration" "audit" {
+  bucket = aws_s3_bucket.audit.id
+  rule {
+    id     = "audit-retention"
+    status = "Enabled"
+    filter {}
+    expiration { days = 365 }
+    noncurrent_version_expiration { noncurrent_days = 365 }
+    abort_incomplete_multipart_upload { days_after_initiation = 7 }
+  }
+}
+resource "aws_config_config_rule" "baseline" {
+  for_each = toset(["S3_BUCKET_PUBLIC_READ_PROHIBITED", "S3_BUCKET_PUBLIC_WRITE_PROHIBITED", "S3_BUCKET_SERVER_SIDE_ENCRYPTION_ENABLED", "RESTRICTED_INCOMING_TRAFFIC", "RDS_STORAGE_ENCRYPTED"])
+  name = "${local.name}-${lower(replace(each.key, "_", "-"))}"
+  source {
+    owner             = "AWS"
+    source_identifier = each.key
+  }
+  depends_on = [aws_config_configuration_recorder_status.main]
+}
+resource "aws_s3_account_public_access_block" "main" {
+  account_id              = var.account_id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+resource "aws_guardduty_detector_feature" "runtime" {
+  detector_id = aws_guardduty_detector.main.id
+  name        = "RUNTIME_MONITORING"
+  status      = "ENABLED"
+  additional_configuration {
+    name   = "ECS_FARGATE_AGENT_MANAGEMENT"
+    status = "ENABLED"
+  }
+}

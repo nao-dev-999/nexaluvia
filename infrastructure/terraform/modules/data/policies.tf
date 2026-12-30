@@ -42,6 +42,52 @@ data "aws_iam_policy_document" "bucket" {
     }
   }
   dynamic "statement" {
+    for_each = contains(keys(local.malware_buckets), each.key) ? [1] : []
+    content {
+      sid       = "DenyUnscannedObject"
+      effect    = "Deny"
+      actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+      resources = [for p in local.malware_buckets[each.key] : "${each.value.arn}/${p}*"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "StringNotEquals"
+        variable = "s3:ExistingObjectTag/GuardDutyMalwareScanStatus"
+        values   = ["NO_THREATS_FOUND"]
+      }
+      condition {
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = [aws_iam_role.malware[each.key].arn]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = contains(keys(local.malware_buckets), each.key) ? [1] : []
+    content {
+      sid       = "DenyForgedScanTag"
+      effect    = "Deny"
+      actions   = ["s3:PutObject", "s3:PutObjectTagging", "s3:PutObjectVersionTagging"]
+      resources = [for p in local.malware_buckets[each.key] : "${each.value.arn}/${p}*"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "ForAnyValue:StringEquals"
+        variable = "s3:RequestObjectTagKeys"
+        values   = ["GuardDutyMalwareScanStatus"]
+      }
+      condition {
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = [aws_iam_role.malware[each.key].arn]
+      }
+    }
+  }
+  dynamic "statement" {
     for_each = contains(["images", "static"], each.key) && var.distribution_arn != null ? [1] : []
     content {
       sid       = "CloudFrontOAC"

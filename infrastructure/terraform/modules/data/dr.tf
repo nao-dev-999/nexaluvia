@@ -45,8 +45,8 @@ resource "aws_backup_plan" "main" {
   rule {
     rule_name         = "daily-aurora-copy"
     target_vault_name = aws_backup_vault.tokyo[0].name
-    schedule          = "cron(0 18 * * ? *)"
-    lifecycle { delete_after = 7 }
+    schedule          = "cron(0 0 * * ? *)"
+    lifecycle { delete_after = 1 }
     copy_action {
       destination_vault_arn = aws_backup_vault.osaka[0].arn
       lifecycle { delete_after = 7 }
@@ -122,7 +122,7 @@ resource "aws_iam_role_policy" "replication" {
     Statement = [
       { Effect = "Allow", Action = ["s3:GetReplicationConfiguration", "s3:ListBucket"], Resource = [for k in local.replicated_buckets : aws_s3_bucket.main[k].arn] },
       { Effect = "Allow", Action = ["s3:GetObjectVersionForReplication", "s3:GetObjectVersionAcl", "s3:GetObjectVersionTagging", "s3:GetObjectRetention", "s3:GetObjectLegalHold"], Resource = [for k in local.replicated_buckets : "${aws_s3_bucket.main[k].arn}/*"] },
-      { Effect = "Allow", Action = ["s3:ReplicateObject", "s3:ReplicateTags"], Resource = [for b in aws_s3_bucket.replica : "${b.arn}/*"] },
+      { Effect = "Allow", Action = ["s3:ReplicateObject", "s3:ReplicateTags", "s3:ReplicateDelete"], Resource = [for b in aws_s3_bucket.replica : "${b.arn}/*"] },
       { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.key_arn },
       { Effect = "Allow", Action = ["kms:Encrypt"], Resource = var.replica_key_arn }
     ]
@@ -137,7 +137,7 @@ resource "aws_s3_bucket_replication_configuration" "main" {
     status   = "Enabled"
     priority = 1
     filter {}
-    delete_marker_replication { status = "Disabled" }
+    delete_marker_replication { status = each.key == "oplogs" ? "Disabled" : "Enabled" }
     dynamic "source_selection_criteria" {
       for_each = each.key == "images" ? [] : [1]
       content {
@@ -153,4 +153,75 @@ resource "aws_s3_bucket_replication_configuration" "main" {
     }
   }
   depends_on = [aws_s3_bucket_versioning.main, aws_s3_bucket_versioning.replica, aws_s3_bucket_object_lock_configuration.replica, aws_iam_role_policy.replication]
+}
+
+resource "aws_s3_bucket_ownership_controls" "replica" {
+  provider = aws.osaka
+  for_each = aws_s3_bucket.replica
+  bucket   = each.value.id
+  rule { object_ownership = "BucketOwnerEnforced" }
+}
+resource "aws_s3_bucket_policy" "replica" {
+  provider = aws.osaka
+  for_each = aws_s3_bucket.replica
+  bucket   = each.value.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat([
+      { Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [each.value.arn, "${each.value.arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }
+      ], [for x in [{
+        Effect = "Deny", Principal = "*", Action = ["s3:GetObject", "s3:GetObjectVersion"],
+        Resource = "${each.value.arn}/*", Condition = { StringEquals = { "s3:ExistingObjectTag/GuardDutyMalwareScanStatus" = "THREATS_FOUND" } }
+    }] : x if contains(["images", "files"], each.key)])
+  })
+  depends_on = [aws_s3_bucket_public_access_block.replica]
+}
+resource "aws_s3_bucket_lifecycle_configuration" "replica" {
+  provider = aws.osaka
+  for_each = aws_s3_bucket.replica
+  bucket   = each.value.id
+  rule {
+    id = "abort-multipart"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload { days_after_initiation = 7 }
+  }
+  dynamic "rule" {
+    for_each = each.key == "oplogs" ? [] : [1]
+    content {
+      id = "noncurrent-versions"
+      status = "Enabled"
+      filter {}
+      noncurrent_version_expiration { noncurrent_days = 90 }
+    }
+  }
+  dynamic "rule" {
+    for_each = try(local.retention_rules[each.key], {})
+    content {
+      id = rule.key
+      status = "Enabled"
+      filter { prefix = rule.value.prefix }
+      dynamic "expiration" {
+        for_each = rule.value.days > 0 ? [rule.value.days] : []
+        content { days = expiration.value }
+      }
+      dynamic "transition" {
+        for_each = rule.value.transition > 0 ? [rule.value.transition] : []
+        content {
+          days          = transition.value
+          storage_class = rule.value.storage
+        }
+      }
+    }
+  }
+  dynamic "rule" {
+    for_each = each.key == "archive" ? local.archive_order_expirations : {}
+    content {
+      id = "orders-${rule.key}"
+      status = "Enabled"
+      filter { prefix = "orders/${replace(rule.key, "-", "/")}/" }
+      expiration { date = rule.value }
+    }
+  }
+  depends_on = [aws_s3_bucket_versioning.replica]
 }

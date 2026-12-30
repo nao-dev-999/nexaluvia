@@ -16,7 +16,7 @@ locals {
     batch = [
       { bucket = "files", prefixes = ["inbound/", "work/", "outbound/", "report/", "import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] },
       { bucket = "oplogs", prefixes = ["operation/"], actions = ["s3:PutObject", "s3:AbortMultipartUpload"] },
-      { bucket = "logs", prefixes = ["www/", "admin/", "api/", "batch/", "aurora/", "vpcflow/", "cloudfront/"], actions = ["s3:GetObject"] }
+      { bucket = "logs", prefixes = ["www/", "admin/", "api/", "batch/", "aurora/", "vpcflow/", "cloudfront/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] }
     ]
   }
 }
@@ -78,5 +78,18 @@ resource "aws_iam_role_policy" "runtime_db" {
       { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = each.value },
       { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.key_arn, Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.ap-northeast-1.amazonaws.com" } } }
     ]
+  })
+}
+
+resource "aws_iam_role_policy" "batch_log_archive" {
+  name = "batch-log-archive"
+  role = aws_iam_role.task["batch"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["logs:FilterLogEvents", "logs:DescribeLogStreams"]
+      Resource = concat([for s in ["www", "admin", "api", "batch"] : "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${s}/*"], ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/${local.name}/postgresql"])
+    }]
   })
 }

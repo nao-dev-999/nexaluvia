@@ -60,13 +60,15 @@ resource "aws_sfn_state_machine" "jobnet" {
     subnets_json = jsonencode(var.network.subnets.app)
     batch_sg     = var.network.sg_ids.batch
     alert_topic  = aws_sns_topic.alert.arn
+    approval_enabled = tostring(local.approval_enabled)
+    approval_lambda_arn = try(aws_lambda_function.approval[0].arn, "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:${local.approval_name}")
   })
   logging_configuration {
     log_destination        = "${aws_cloudwatch_log_group.workflow[each.key].arn}:*"
     include_execution_data = false
     level                  = "ERROR"
   }
-  depends_on = [aws_iam_role_policy.workflow]
+  depends_on = [aws_iam_role_policy.workflow, aws_iam_role_policy.workflow_approval]
 }
 resource "aws_sqs_queue" "job_dlq" {
   count                     = length(local.job_schedules) > 0 ? 1 : 0

@@ -62,14 +62,15 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   }
 }
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
-  for_each            = local.services
+  for_each            = local.active_services
   alarm_name          = "${local.name}-${each.key}-cpu"
   namespace           = "AWS/ECS"
   metric_name         = "CPUUtilization"
   statistic           = "Average"
   period              = 60
-  evaluation_periods  = 10
-  threshold           = 80
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  threshold           = 90
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = aws_ecs_service.main[each.key].name }
@@ -114,14 +115,15 @@ resource "aws_sns_topic_policy" "alert" {
 output "alert_topic_arn" { value = aws_sns_topic.alert.arn }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_memory" {
-  for_each            = local.services
+  for_each            = local.active_services
   alarm_name          = "${local.name}-${each.key}-memory"
   namespace           = "AWS/ECS"
   metric_name         = "MemoryUtilization"
   statistic           = "Average"
   period              = 60
-  evaluation_periods  = 10
-  threshold           = 80
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  threshold           = 90
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = each.key }
@@ -148,7 +150,7 @@ variable "vpn_id" {
   default = null
 }
 resource "aws_cloudwatch_metric_alarm" "vpn" {
-  count               = var.vpn_id == null ? 0 : 1
+  count               = var.vpn_id == null || var.environment == "dev" ? 0 : 1
   alarm_name          = "${local.name}-vpn-down"
   namespace           = "AWS/VPN"
   metric_name         = "TunnelState"

@@ -12,6 +12,15 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
+  enable_security_events = var.enable_security_events
+  synthetics = var.synthetics
+  enable_business_metrics = var.enable_business_metrics
+  login_failure_threshold = var.login_failure_threshold
+  browser_error_threshold = var.browser_error_threshold
+  data_key_arn = data.terraform_remote_state.base.outputs.keys.data
+  enable_accounting_approval = var.enable_accounting_approval
+  enable_job_watch = var.enable_job_watch
+  test_job_deadlines = var.test_job_deadlines
   enable_edge_s3_logs         = var.enable_edge_s3_logs
   enable_guardduty_alerts     = var.enable_guardduty_alerts
   vpn_id                      = try(data.terraform_remote_state.base.outputs.vpn_id, null)
@@ -94,6 +103,51 @@ variable "enable_edge_s3_logs" {
 }
 
 variable "enable_guardduty_alerts" {
+  type    = bool
+  default = false
+}
+
+variable "enable_job_watch" {
+  type    = bool
+  default = false
+}
+variable "test_job_deadlines" {
+  type    = map(list(number))
+  default = {}
+}
+
+variable "enable_accounting_approval" {
+  type    = bool
+  default = false
+}
+output "accounting_approval" { value = module.app.accounting_approval }
+
+variable "enable_business_metrics" {
+  type    = bool
+  default = false
+}
+variable "login_failure_threshold" {
+  type    = number
+  default = null
+}
+variable "browser_error_threshold" {
+  type    = number
+  default = null
+}
+
+variable "synthetics" {
+  type = object({
+    enabled      = optional(bool, false)
+    top_text     = optional(string, "")
+    product_path = optional(string, "")
+    product_text = optional(string, "")
+    admin_text   = optional(string, "")
+    runtime      = optional(string, "syn-nodejs-5.4")
+  })
+  default = {}
+}
+
+variable "enable_security_events" {
   type    = bool
   default = false
 }

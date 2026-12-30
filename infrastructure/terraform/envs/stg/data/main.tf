@@ -3,6 +3,8 @@ variable "aurora_engine_version" { type = string }
 variable "final_snapshot_identifier" { type = string }
 variable "cache_user_group_id" { type = string }
 module "data" {
+  archive_order_months = var.archive_order_months
+  db_rotation = var.db_rotation
   enable_malware_scan       = var.enable_malware_scan
   alert_topic_arn           = var.alert_topic_arn
   providers                 = { aws = aws, aws.osaka = aws.osaka }
@@ -36,4 +38,21 @@ variable "alert_topic_arn" {
 variable "enable_malware_scan" {
   type    = bool
   default = false
+}
+
+variable "db_rotation" {
+  type = object({
+    layer_arn = optional(string)
+    targets = optional(map(object({
+      secret_arn = string
+      username   = string
+      dbname     = string
+    })), {})
+  })
+  default = {}
+}
+
+variable "archive_order_months" {
+  type    = set(string)
+  default = []
 }

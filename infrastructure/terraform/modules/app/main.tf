@@ -152,7 +152,8 @@ resource "aws_ecs_cluster" "main" {
 resource "aws_cloudwatch_log_group" "main" {
   for_each          = local.services
   name              = "/ecs/${local.name}/${each.key}"
-  retention_in_days = 90
+  retention_in_days = 14
+  kms_key_id        = var.data_key_arn
 }
 resource "aws_ecs_task_definition" "main" {
   for_each                 = local.services
@@ -167,6 +168,7 @@ resource "aws_ecs_task_definition" "main" {
     operating_system_family = "LINUX"
     cpu_architecture        = "ARM64"
   }
+  depends_on = [aws_cloudwatch_log_group.classified]
   volume { name = "tmp" }
   container_definitions = jsonencode(concat([{
     name                   = each.key
@@ -215,9 +217,9 @@ resource "aws_ecs_service" "main" {
     }
   }
   dynamic "alarms" {
-    for_each = var.environment != "dev" && each.key != "admin" ? [1] : []
+    for_each = var.environment != "dev" ? [1] : []
     content {
-      alarm_names = [aws_cloudwatch_metric_alarm.latency.alarm_name, aws_cloudwatch_metric_alarm.errors.alarm_name]
+      alarm_names = concat([aws_cloudwatch_metric_alarm.deploy_5xx[each.key].alarm_name], each.key == "admin" ? [] : [aws_cloudwatch_metric_alarm.deploy_slow[each.key].alarm_name])
       enable      = true
       rollback    = true
     }
@@ -324,4 +326,23 @@ resource "aws_lb_listener_rule" "webhook" {
     http_request_method { values = ["POST"] }
   }
   lifecycle { ignore_changes = [action] }
+}
+
+resource "aws_lb_listener_rule" "admin_canary" {
+  count        = contains(keys(local.canaries), "admin-login") ? 1 : 0
+  listener_arn = aws_lb_listener.main["443"].arn
+  priority     = 21
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.main["admin"].arn
+  }
+  condition {
+    host_header { values = [var.hosts["admin"]] }
+  }
+  condition {
+    source_ip { values = var.network.app_cidrs }
+  }
+  condition {
+    path_pattern { values = ["/login"] }
+  }
 }

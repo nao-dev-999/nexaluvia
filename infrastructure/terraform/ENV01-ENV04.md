@@ -37,7 +37,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。改修後はprofile test・12 root validateが成功。整形チェックを追加した最終コミットのCI結果はPRのチェックで確認する。
 
 ## ジョブ・監査・ログの追加
-- JN0001〜JN0012と手動JN0090は job 定義から生成する。CIで生成差分を検査する。batchのdigest指定時のみ作成。devは手動、testの時刻はtest_job_cron、stg/prodの定期時刻は設計値を使用。enable_job_schedules=false が初期値。ECS起動失敗、終了コード0/1/9、リトライ可否、並列・依存関係を定義。BT0017/BT0021は次期。BT0016の手動再実行は承認機構完成まで禁止。
+- JN0001〜JN0012と手動JN0090は job 定義から生成する。CIで生成差分を検査する。batchのdigest指定時のみ作成。devは手動、testの時刻はtest_job_cron、stg/prodの定期時刻は設計値を使用。enable_job_schedules=false が初期値。ECS起動失敗、終了コード0/1/9、リトライ可否、並列・依存関係を定義。BT0017/BT0021は次期。BT0016の手動再実行は二者承認機能を有効化し、承認を完了した場合のみ可能。
 - enable_account_audit=true はdev/prodのみでアカウント単位のCloudTrail・AWS Config・GuardDutyを管理。既存設定は先にimportし、他システムへの影響と管理責任を確認する。GuardDuty/Configは東京、CloudTrailはマルチリージョン。監査バケットはKMS暗号化・バージョニング・公開遮断。
 - managed_secret_namesは秘密のメタデータを作り、prodは大阪にレプリカを作る。秘密値はTerraformで管理しない。rotation_lambda_arnsは初期値投入済みのSecretと検証済みのLambdaを指定する場合のみ設定する。
 - enable_ecr_replicationはprodのレジストリ設定を専有管理する場合のみ有効化。既存設定との統合が必要。既存タグの遡及レプリケーションは対象外。
@@ -47,10 +47,24 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - enable_guardduty_alerts=trueはdev/prodで重要度7以上の検知をEventBridge・CloudWatchメトリクス経由でSNSに通知する。監査機能を有効化してからテストする。
 - ECSメモリ、ELB自身の5xx、RDSデッドロック、検索空き容量、VPN両系断のアラームを追加。閾値・データ欠損時の運用は環境構築後に調整する。
 
-## 未実装・設計差分（完了扱い不可）
-- 社内DNSフォワーダー/Route 53 Resolver、SG切替及びOAC許可の実環境検証。
-- IAM運用者・リリース権限、実際のSecrets Manager初期値/ローテーションLambda、GuardDuty通知の実動作・他リージョンのConfig/GuardDuty、既存監査設定との統合。
-- S3注文月基準archive期限・レプリカlifecycle、CloudFront/WAFのS3実配信確認、State大阪コピー、ログ詳細分類・S3アーカイブ、マルウェアスキャン完了前の隔離。
-- 業務バッチアプリ本体・ジョブ期限監視Lambda・BT0016承認ワークフロー、ECS/Step Functions実行結果の検証、アプリ環境変数・ヘルスチェック実機確認。
-- サービス別カナリア停止条件、CloudWatch業務メトリクス・Synthetics・残りの監視項目、停止起動順・延長の実環境検証。
-- TFLint/Trivy/Sonar、実環境plan、障害時復旧・カナリア切戻し試験。設計差分が残るため、本番稼働できる構成ではない。
+## 残作業の追加実装
+- DNS: dns_resolverで社内VPN経由のinbound/outbound Resolverを2AZに構成。社内DNSサーバーIP、対象ドメイン、社内側の転送設定は構築時に入力。
+- 人のIAM: operator_accessでIdentity Centerの5権限セット、環境別グループ割当とGitHub OIDC build/deployロールを作る。既存のIdentity Center管理権限とホームリージョン、GitHub environmentの保護（main限定・本番承認）が必要。infraの変更権限は審査済みcustomer-managed policy（ルートパス）を指定する。DB担当の秘密値は個人タグ一致を必須とする。SCPや緊急ユーザー作成・承認の実運用は情シス側で設定。
+- db_rotation: PostgreSQLの単一ユーザーローテーションLambdaをデータ層に追加。API/batch/migration/readonlyのみ、ホスト・DB・ユーザー・Secret ARN固定、TLS verify-full、SCRAM verifier使用。初期値を投入後、ARM64 Python3.13用の検証済みpsycopg layer（/opt/certs/global-bundle.pem にRDS CAを含む）を指定する。baseのrotation_lambda_arnsと二重管理不可。SQL監査ログにverifierが残らないこと、短時間の新規接続失敗をアプリが新しい秘密の再取得・リトライで回復できることを検証してから有効にする。
+- job_watch: 5分間隔でScheduler設定とStep Functions実行履歴を照合し、日次・月次の10分前と期限超過、短周期ジョブの期限超過、未起動、heartbeatを監視。テスト環境の時刻・期限は明示入力。DynamoDBで同一期限・同一種別の再通知を抑止する。ジョブネット全体の終了判定であり、個別BTの詳細はbatch_runs実装後に確認。
+- accounting_approval: JN0090のBT0016は、IAM認証されたAPIで経理の未取込確認と別Identity Center利用者の承認が揃った場合だけStep Functions callbackを完了。4時間で期限切れ。API出力のconfirm_arn/approve_arnを別々のグループのexecute-api:Invoke権限に割り当てる。承認者が別IDを取得できないよう情シスで管理。callbackトークンはAPI応答に含めない。初期無効。
+- FireLens: docker/log-routerのARM64 digestイメージをビルドし、logTypeを分類。未分類・非JSONはapp。分類別CloudWatch Logsは14日・KMS暗号化。ログのS3退避についてはBT0018に必要な絞り込んだ読み書き権限とS3 lifecycleを実装した。BT0018本体（Java）は別WBSのため未実装。バッファ4096行は設定したが、25MBの厳密な上限と障害時の耐久性は実イメージで検証する。
+- S3: archive_order_monthsに実際の移行済み注文月を設定すると注文月末+10年で削除。大阪レプリカのlifecycle、公開遮断、平文通信禁止、検知済み脅威の読取禁止、削除マーカーを反映した。WAFはKMSと90日後Deep Archiveへ変更。マルウェア保護有効時はスキャン済みNO_THREATS_FOUND以外の読み取りを禁止し、タグの偽造も禁止。既存オブジェクトが未スキャンなら読めないため事前移行が必要。
+- prodのenable_state_replicationは事前構築済みstate bucketのprod/base,data,appのstate prefixを大阪に複製。S3のprefix仕様上.lockも複製するため大阪は通常時にbackendとして使用しない。既存レプリケーション設定のimport、sourceのKMS/バージョニング確認、既存stateの初回コピー・DR手順確認が必要。
+- 監査: AWS Config管理ルール5種、S3アカウント公開遮断、GuardDuty ECS runtime monitoring、監査ログ保持を追加。enable_account_auditがアカウント全体に影響するため明示有効化し、既存設定をimportする。
+- enable_security_events: マルウェア失敗・検知、Config非準拠、ローテーション失敗、緊急ユーザー操作をSNS通知し、検知画像のCloudFrontキャッシュを無効化する。通知先のメール承認・電話連携は運用側。東京リージョンのイベントのみ。
+- デプロイ: 各サービスの新旧ターゲット合算5xx率・ターゲットp95最大値を60秒×2回で判定（APIはwebhook含む）。管理画面rollingには5xxを設定。p95は全リクエスト統合p95ではなくターゲット別最大値。
+- 外形監視: test/prodでトップ・商品・管理ログインをHTTP 200＋固定文字でチェック。東京で動かす。商品パスと文字列は構築前に入力。管理ログインはVPC内専用SG経由、S3の結果は31日保持。Singapore側は未実装。
+- 業務監視: enable_business_metricsでログのmetric/value契約を用いたMetric Filterと閾値を追加。送信側の各アプリ・バッチには対応イベント出力の実装が必要。ログイン/ブラウザ異常の閾値は2週間の基準値取得後に設定。データ層CPU・メモリ等、ECS台数・ALB異常・証明書期限も追加。
+- CIはPython Lambdaロジック単体テスト、生成差分、terraform fmt、profile test、全12 root validate。新規Lambda/Canaryのzipはarchive provider 2.7.1で生成する。AWSに接続するテストは別途。
+
+## 未完・設計との差分
+- BT0018を含む業務バッチ本体、業務メトリクスのアプリ側出力、DB認証情報の再取得・接続リトライ、SSM作業タスクの実機接続・監査ログ出力。
+- IAM Identity Centerグループ/個人属性・infra用ポリシー・GitHub環境の保護・SCP/緊急ユーザー整備。管理アカウントでの設定は本PRの対象外。運用者のECS/Scheduler更新権限はIAM上フィールド単位で限定できないため、実運用前に操作API/承認による追加制約が必要。
+- 通知の高/中重要度の厳密な分離、電話、警告抑制/集約、全監視閾値・予算額、コスト異常・TerraformドリフトのAWS認証付き検査、Singapore外形監視、他リージョン監査、日次ログ退避本体。
+- AWSアカウント既存設定・実値確認、DB用Lambda layerのビルド・試験、マルウェア隔離の事前移行、State初回コピー、設計の停止起動順と延長、通知・障害復旧・実環境plan/apply。実環境の稼働は未承認・未検証。

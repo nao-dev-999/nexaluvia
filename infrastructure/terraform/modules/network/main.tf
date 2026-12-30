@@ -163,3 +163,5 @@ output "entry_cidrs" {
   value = [for k, s in local.subnets : s.cidr if s.tier == "entry"]
 }
 output "sg_ids" { value = { for k, s in aws_security_group.main : k => s.id } }
+
+output "app_cidrs" { value = [for k, s in local.subnets : s.cidr if s.tier == "app"] }

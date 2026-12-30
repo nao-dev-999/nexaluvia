@@ -7,7 +7,7 @@
       "Type": "Choice",
       "Choices": [
         {
-          "Condition": "{% $type($states.input.jobs)=\"array\" and $count($states.input.jobs)>0 and $count($states.input.jobs)<=19 and $count($filter($states.input.jobs,function($v){$v in [\"BT0001\", \"BT0002\", \"BT0003\", \"BT0004\", \"BT0005\", \"BT0006\", \"BT0007\", \"BT0008\", \"BT0009\", \"BT0010\", \"BT0011\", \"BT0012\", \"BT0013\", \"BT0014\", \"BT0015\", \"BT0018\", \"BT0019\", \"BT0020\"]}))=$count($states.input.jobs) %}",
+          "Condition": "{% $type($states.input.jobs)=\"array\" and $count($states.input.jobs)>0 and $count($states.input.jobs)<=19 and $count($filter($states.input.jobs,function($v){$v in [\"BT0001\", \"BT0002\", \"BT0003\", \"BT0004\", \"BT0005\", \"BT0006\", \"BT0007\", \"BT0008\", \"BT0009\", \"BT0010\", \"BT0011\", \"BT0012\", \"BT0013\", \"BT0014\", \"BT0015\", \"BT0016\", \"BT0018\", \"BT0019\", \"BT0020\"]}))=$count($states.input.jobs) %}",
           "Next": "Remember"
         }
       ],
@@ -100,6 +100,10 @@
               {
                 "Condition": "{% $states.input.id=\"BT0015\" %}",
                 "Next": "BT0015-run-1"
+              },
+              {
+                "Condition": "{% $states.input.id=\"BT0016\" %}",
+                "Next": "Approval-enabled"
               },
               {
                 "Condition": "{% $states.input.id=\"BT0018\" %}",
@@ -2227,6 +2231,111 @@
             },
             "Next": "Manual-failed"
           },
+          "BT0016-run-1": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::ecs:runTask.sync",
+            "TimeoutSeconds": 1920,
+            "Arguments": {
+              "Cluster": "${cluster_arn}",
+              "TaskDefinition": "${batch_task}",
+              "LaunchType": "FARGATE",
+              "NetworkConfiguration": {
+                "AwsvpcConfiguration": {
+                  "Subnets": ${subnets_json},
+                  "SecurityGroups": [
+                    "${batch_sg}"
+                  ],
+                  "AssignPublicIp": "DISABLED"
+                }
+              },
+              "Overrides": {
+                "ContainerOverrides": [
+                  {
+                    "Name": "batch",
+                    "Command": "{% $append($append([\"--batch-id\", \"BT0016\", \"--timeout-minutes\", \"30\"], $exists($runAt) and $runAt != null ? [\"--run-at\",$runAt] : []), $exists($targetDate) and $targetDate != null ? [\"--target-date\",$targetDate] : []) %}"
+                  }
+                ]
+              }
+            },
+            "Output": {
+              "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+            },
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "AmazonECS.Unknown"
+                ],
+                "IntervalSeconds": 60,
+                "MaxAttempts": 2,
+                "BackoffRate": 1
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "Output": "{% $states.errorOutput %}",
+                "Next": "BT0016-error-1"
+              }
+            ],
+            "Next": "BT0016-classify-1"
+          },
+          "BT0016-error-1": {
+            "Type": "Pass",
+            "Output": {
+              "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+            },
+            "Next": "BT0016-classify-1"
+          },
+          "BT0016-classify-1": {
+            "Type": "Choice",
+            "Choices": [
+              {
+                "Condition": "{% $states.input.code=0 %}",
+                "Next": "BT0016-ok"
+              },
+              {
+                "Condition": "{% $states.input.code=1 %}",
+                "Next": "BT0016-warn"
+              }
+            ],
+            "Default": "BT0016-abnormal"
+          },
+          "BT0016-ok": {
+            "Type": "Pass",
+            "Output": {
+              "job": "BT0016",
+              "code": 0
+            },
+            "End": true
+          },
+          "BT0016-warn": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::sns:publish",
+            "Arguments": {
+              "TopicArn": "${alert_topic}",
+              "Message": "{% $string({\"job\":\"BT0016\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+            },
+            "Output": {
+              "code": 1,
+              "job": "BT0016"
+            },
+            "End": true
+          },
+          "BT0016-abnormal": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::sns:publish",
+            "Arguments": {
+              "TopicArn": "${alert_topic}",
+              "Message": "{% $string({\"job\":\"BT0016\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+            },
+            "Output": {
+              "code": 9,
+              "job": "BT0016"
+            },
+            "Next": "Manual-failed"
+          },
           "BT0018-run-1": {
             "Type": "Task",
             "Resource": "arn:aws:states:::ecs:runTask.sync",
@@ -2773,6 +2882,34 @@
           "Manual-failed": {
             "Type": "Fail",
             "Error": "ManualJobFailed"
+          },
+          "Approval-enabled": {
+            "Type": "Choice",
+            "Choices": [
+              {
+                "Condition": "{% ${approval_enabled} %}",
+                "Next": "Accounting-approval"
+              }
+            ],
+            "Default": "Approval-required"
+          },
+          "Approval-required": {
+            "Type": "Fail",
+            "Error": "AccountingApprovalDisabled"
+          },
+          "Accounting-approval": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+            "Arguments": {
+              "FunctionName": "${approval_lambda_arn}",
+              "Payload": {
+                "token": "{% $states.context.Task.Token %}",
+                "execution": "{% $states.context.Execution.Id %}",
+                "entered": "{% $states.context.State.EnteredTime %}"
+              }
+            },
+            "TimeoutSeconds": 14400,
+            "Next": "BT0016-run-1"
           }
         }
       },

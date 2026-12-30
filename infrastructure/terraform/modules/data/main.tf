@@ -69,6 +69,7 @@ resource "aws_rds_cluster" "main" {
   skip_final_snapshot             = false
   final_snapshot_identifier       = var.final_snapshot_identifier
   enabled_cloudwatch_logs_exports = ["postgresql"]
+  depends_on = [aws_cloudwatch_log_group.postgresql]
   lifecycle { prevent_destroy = true }
 }
 resource "aws_rds_cluster_instance" "main" {
@@ -182,8 +183,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "main" {
   bucket   = each.value.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm     = contains(["images", "static", "alb-logs", "waf-logs"], each.key) ? "AES256" : "aws:kms"
-      kms_master_key_id = contains(["images", "static", "alb-logs", "waf-logs"], each.key) ? null : var.key_arn
+      sse_algorithm     = contains(["images", "static", "alb-logs"], each.key) ? "AES256" : "aws:kms"
+      kms_master_key_id = contains(["images", "static", "alb-logs"], each.key) ? null : var.key_arn
     }
   }
 }
@@ -212,3 +213,9 @@ output "endpoints" {
   }
 }
 output "bucket_names" { value = { for k, b in aws_s3_bucket.main : k => b.id } }
+
+resource "aws_cloudwatch_log_group" "postgresql" {
+  name              = "/aws/rds/cluster/${local.name}/postgresql"
+  retention_in_days = 14
+  kms_key_id        = var.key_arn
+}

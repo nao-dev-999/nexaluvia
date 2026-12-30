@@ -5,7 +5,8 @@ locals {
 resource "aws_cloudwatch_log_group" "job" {
   for_each          = local.jobs
   name              = "/ecs/${local.name}/${each.key}"
-  retention_in_days = 90
+  retention_in_days = 14
+  kms_key_id        = var.data_key_arn
 }
 resource "aws_ecs_task_definition" "job" {
   for_each                 = local.jobs
@@ -20,6 +21,7 @@ resource "aws_ecs_task_definition" "job" {
     operating_system_family = "LINUX"
     cpu_architecture        = "ARM64"
   }
+  depends_on = [aws_cloudwatch_log_group.classified]
   volume { name = "tmp" }
   container_definitions = jsonencode(concat([{
     name                   = each.key

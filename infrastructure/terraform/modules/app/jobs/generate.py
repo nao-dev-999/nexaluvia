@@ -152,15 +152,28 @@ def net(number):
                    "09": "BT0006", "10": "BT0007", "11": "BT0008", "12": "BT0014"}[number])
 
 def manual():
-    # BT0016 requires external accounting approval; no caller-supplied boolean
-    # can bypass it. The manual network rejects it until that workflow exists.
-    allowed = sorted(set(JOBS) - {"BT0016"})
-    choices = [{"Condition": expr(f'$states.input.id="{j}"'), "Next": j+"-run-1"} for j in allowed]
+    # BT0016 is routed exclusively through the independent IAM-authenticated callback.
+    allowed = sorted(JOBS)
+    choices = [{"Condition": expr(f'$states.input.id="{j}"'), "Next": "Approval-enabled" if j == "BT0016" else j+"-run-1"} for j in allowed]
     states = {"Select-job": {"Type": "Choice", "Choices": choices, "Default": "Invalid"},
               "Invalid": {"Type": "Fail", "Error": "InvalidJob"}}
     for j in allowed:
         states.update(job_states(j, on_failure="Manual-failed", manual=True))
     states["Manual-failed"] = {"Type": "Fail", "Error": "ManualJobFailed"}
+    states["Approval-enabled"] = {"Type": "Choice", "Choices": [{
+        "Condition": expr("${approval_enabled}"), "Next": "Accounting-approval"
+    }], "Default": "Approval-required"}
+    states["Approval-required"] = {"Type": "Fail", "Error": "AccountingApprovalDisabled"}
+    states["Accounting-approval"] = {
+        "Type": "Task", "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+        "Arguments": {"FunctionName": "${approval_lambda_arn}", "Payload": {
+            "token": expr("$states.context.Task.Token"),
+            "execution": expr("$states.context.Execution.Id"),
+            "entered": expr("$states.context.State.EnteredTime")
+        }},
+        "TimeoutSeconds": 14400,
+        "Next": "BT0016-run-1"
+    }
     return {"StartAt": "Validate", "States": {
         "Validate": {"Type": "Choice", "Choices": [{"Condition": expr(
             '$type($states.input.jobs)="array" and $count($states.input.jobs)>0 and '

@@ -58,7 +58,7 @@ resource "aws_iam_role_policy" "execution" {
       {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*"]
+        Resource = ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*", "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${each.key}/app:log-stream:*"]
       }
     ]
   })
@@ -114,7 +114,7 @@ resource "aws_iam_role_policy" "firelens" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-      Resource = "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*"
+      Resource = ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*", "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${each.key}/*:log-stream:*"]
     }]
   })
 }

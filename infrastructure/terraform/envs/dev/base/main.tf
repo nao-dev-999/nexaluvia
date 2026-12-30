@@ -19,6 +19,7 @@ variable "cloudfront_sg_id" {
   default = null
 }
 module "network" {
+  dns_resolver       = var.dns_resolver
   account_id         = var.account_id
   vpn                = var.vpn
   encryption_monitor = var.encryption_monitor
@@ -42,6 +43,7 @@ output "network" {
     vpc_id      = module.network.vpc_id
     subnets     = module.network.subnets
     entry_cidrs = module.network.entry_cidrs
+    app_cidrs = module.network.app_cidrs
     sg_ids      = module.network.sg_ids
   }
 }
@@ -119,3 +121,40 @@ module "managed_secrets" {
   rotation_lambda_arns = var.rotation_lambda_arns
 }
 output "managed_secret_arns" { value = module.managed_secrets.arns }
+
+variable "dns_resolver" {
+  type = object({
+    inbound_enabled = optional(bool, false)
+    forward_domains = optional(set(string), [])
+    office_dns_ips  = optional(set(string), [])
+  })
+  default = {}
+}
+output "resolver_inbound_ips" { value = module.network.resolver_inbound_ips }
+output "vpn_tunnel_ips" { value = module.network.vpn_tunnel_ips }
+
+variable "operator_access" {
+  type = object({
+    identity_center_instance_arn = optional(string)
+    identity_center_region = optional(string, "ap-northeast-1")
+    identity_center_groups       = optional(map(string), {})
+    approved_infra_policy_arn     = optional(string)
+    oidc_provider_arn             = optional(string)
+    enable_release_roles          = optional(bool, false)
+    db_operator_secret_arns       = optional(set(string), [])
+  })
+  default = {}
+}
+module "access" {
+  source                       = "../../../modules/access"
+  environment                  = local.environment
+  account_id                   = var.account_id
+  identity_center_instance_arn = var.operator_access.identity_center_instance_arn
+  identity_center_region = var.operator_access.identity_center_region
+  identity_center_groups       = var.operator_access.identity_center_groups
+  approved_infra_policy_arn    = var.operator_access.approved_infra_policy_arn
+  oidc_provider_arn            = var.operator_access.oidc_provider_arn
+  enable_release_roles         = var.operator_access.enable_release_roles
+  db_operator_secret_arns      = var.operator_access.db_operator_secret_arns
+}
+output "release_role_arns" { value = module.access.release_role_arns }
