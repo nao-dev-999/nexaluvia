@@ -35,6 +35,7 @@ module "security_group" {
 
 module "vpc" {
   source                        = "../../../modules/vpc"
+  account_id                    = var.account_id
   local_subnets                 = local.subnets
   bucket_prefix                 = var.bucket_prefix
   environment                   = var.environment

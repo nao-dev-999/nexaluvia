@@ -64,4 +64,4 @@ values = {service: (directory / f"{service}.digest").read_text().strip()
 (directory / "digests.json").write_text(json.dumps(values))
 PY
 python3 .github/scripts/release_manifest.py "$CANDIDATE_COMMIT" "$account" \
-  "$work/digests.json" release-candidate.json
+  < "$work/digests.json" > release-candidate.json

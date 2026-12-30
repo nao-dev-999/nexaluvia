@@ -2,7 +2,6 @@
 import json
 import re
 import sys
-from pathlib import Path
 
 CANDIDATE_SERVICES = frozenset(("api", "batch", "migration", "www"))
 REQUIRED_RELEASE = CANDIDATE_SERVICES | {"admin"}
@@ -29,9 +28,12 @@ def manifest(commit, account, images, complete=False):
 
 
 def main():
-    commit, account, input_path, output_path = sys.argv[1:]
-    digests = json.loads(Path(input_path).read_text())
-    Path(output_path).write_text(json.dumps(manifest(commit, account, digests, complete=set(digests) == REQUIRED_RELEASE), indent=2) + "\n")
+    commit, account = sys.argv[1:]
+    # The caller owns the input/output files; no file paths are accepted.
+    digests = json.load(sys.stdin)
+    value = manifest(commit, account, digests, complete=set(digests) == REQUIRED_RELEASE)
+    json.dump(value, sys.stdout, indent=2)
+    sys.stdout.write("\n")
 
 
 if __name__ == "__main__":

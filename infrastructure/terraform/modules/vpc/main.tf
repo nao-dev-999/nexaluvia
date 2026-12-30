@@ -10,12 +10,15 @@ resource "aws_vpc_endpoint" "s3" {
         Effect    = "Allow"
         Principal = "*"
         Action    = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "s3:AbortMultipartUpload"]
+        Condition = { StringEquals = { "aws:PrincipalAccount" = var.account_id } }
         Resource = flatten([for k in ["images", "static", "files", "archive", "oplogs", "logs"] : [
           "arn:aws:s3:::${var.bucket_prefix}-${var.environment}-${k}",
           "arn:aws:s3:::${var.bucket_prefix}-${var.environment}-${k}/*"
         ]])
       },
       {
+        # ECR uses presigned S3 layer URLs. This exception is read-only and
+        # restricted to the AWS-managed regional bucket, not application data.
         Effect    = "Allow"
         Principal = "*"
         Action    = ["s3:GetObject"]

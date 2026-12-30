@@ -59,4 +59,4 @@ jobs:
           TFVARS_JSON: ${{ secrets.TFVARS_APP }}
           RELEASE_ENVIRONMENT: ${{ inputs.environment }}
           RELEASE_OPERATION: ${{ inputs.operation }}
-        run: python3 .github/scripts/deploy_release.py release-candidate.json "$RELEASE_ENVIRONMENT" "$RELEASE_OPERATION"
+        run: python3 .github/scripts/deploy_release.py "$RELEASE_ENVIRONMENT" "$RELEASE_OPERATION"

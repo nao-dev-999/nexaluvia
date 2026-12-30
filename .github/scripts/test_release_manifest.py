@@ -1,5 +1,8 @@
+import io
+import json
 import unittest
-from release_manifest import CANDIDATE_SERVICES, manifest
+from unittest.mock import patch
+from release_manifest import CANDIDATE_SERVICES, manifest, main
 
 
 class ManifestTest(unittest.TestCase):
@@ -39,6 +42,17 @@ class ManifestTest(unittest.TestCase):
         result = manifest(self.commit, self.account,
                           self.images | {"admin": "sha256:" + "b" * 64}, complete=True)
         self.assertTrue(result["complete"])
+
+
+    def test_cli_uses_streams_not_file_paths(self):
+        stdout = io.StringIO()
+        with patch("sys.argv", ["release_manifest.py", self.commit, self.account]), \
+                patch("sys.stdin", io.StringIO(json.dumps(self.images))), patch("sys.stdout", stdout):
+            main()
+        self.assertEqual(json.loads(stdout.getvalue()), manifest(self.commit, self.account, self.images))
+        with patch("sys.argv", ["release_manifest.py", self.commit, self.account, "input", "output"]):
+            with self.assertRaises(ValueError):
+                main()
 
 
 if __name__ == "__main__":

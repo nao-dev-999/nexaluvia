@@ -97,7 +97,10 @@ resource "aws_iam_role_policy" "rotation" {
       { Effect = "Allow", Action = ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"], Resource = each.value.secret_arn },
       { Effect = "Allow", Action = "secretsmanager:GetRandomPassword", Resource = "*" },
       { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey"], Resource = var.key_arn, Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.ap-northeast-1.amazonaws.com" } } },
-      { Effect = "Allow", Action = ["ec2:CreateNetworkInterface", "ec2:DescribeNetworkInterfaces", "ec2:DeleteNetworkInterface", "ec2:AssignPrivateIpAddresses", "ec2:UnassignPrivateIpAddresses", "ec2:DescribeSubnets"], Resource = "*" },
+      # Lambda's Hyperplane ENI lifecycle requires these actions on all resources.
+      # Restrict to service-side calls in Tokyo; deny use by the rotation function code.
+      { Effect = "Allow", Action = local.rotation_eni_actions, Resource = "*", Condition = { StringEquals = { "aws:RequestedRegion" = "ap-northeast-1" }, Null = { "lambda:SourceFunctionArn" = "true" } } },
+      { Effect = "Deny", Action = concat(local.rotation_eni_actions, ["ec2:DetachNetworkInterface"]), Resource = "*", Condition = { ArnEquals = { "lambda:SourceFunctionArn" = "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:${var.local_name}-db-rotation-${each.key}" } } },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${var.aws_cloudwatch_log_group_rotation[each.key].arn}:*" }
     ]
   })

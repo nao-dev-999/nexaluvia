@@ -48,6 +48,23 @@ class Approval(unittest.TestCase):
             approval.identity({"requestContext":{"authorizer":{"iam":{"userArn":"arn:aws:sts::123456789012:assumed-role/arbitrary/NAO"}}}})
 
 
+    def test_confirm_requires_explicit_confirmation(self):
+        table = Mock()
+        for body in ("{}", "[]", "not-json", '{"notImported": false}'):
+            self.assertEqual(approval.confirm({"body": body}, table, "key", "user", 100)["statusCode"], 400)
+        table.update_item.assert_not_called()
+        response = approval.confirm({"body": '{"notImported": true}'}, table, "key", "user", 100)
+        self.assertEqual(response["statusCode"], 200)
+        self.assertEqual(table.update_item.call_args.kwargs["ExpressionAttributeValues"][":old"], "PENDING")
+
+    def test_same_user_cannot_approve(self):
+        table, sf = Mock(), Mock()
+        response = approval.approve(table, sf, "key", {"confirmedBy": "user"}, "user", 100)
+        self.assertEqual(response["statusCode"], 403)
+        table.update_item.assert_not_called()
+        sf.send_task_success.assert_not_called()
+
+
 operator = load("operator", "lambda/lambda/operator_control.py")
 
 class Operator(unittest.TestCase):

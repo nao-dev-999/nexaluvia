@@ -13,14 +13,17 @@ import time
 import urllib.request
 import urllib.error
 
-from release_manifest import ACCOUNT, SHA
+from release_manifest import ACCOUNT, DIGEST, REQUIRED_RELEASE, SHA
 from release_ops import (ACTIVE, FAILED, STAGES, decode_manifest, migration_succeeded,
                          target_refs, validate_context, validate_plan)
 
 
 def invoke(args, *, cwd=None, accepted=(0,), input_bytes=None, timeout=900):
+    if len(args) < 2 or args[0] not in {"aws", "docker", "terraform"}:
+        raise ValueError("Unexpected executable")
+    # Fixed executable, argument vector only; never interpret shell fragments.
     result = subprocess.run(args, cwd=cwd, input=input_bytes, capture_output=True,
-                            timeout=timeout, check=False)
+                            timeout=timeout, check=False, shell=False)
     if result.returncode not in accepted:
         # Provider diagnostics may contain state/configuration secrets.
         raise RuntimeError(f"{args[0]} {args[1]} failed ({result.returncode})")
@@ -54,6 +57,13 @@ def login(account):
 
 
 def promote(digests, source_account, account, commit, work):
+    # Validate at the command boundary as well as at manifest decoding.
+    if not SHA.fullmatch(commit) or not ACCOUNT.fullmatch(source_account) or not ACCOUNT.fullmatch(account):
+        raise ValueError("Invalid promotion identity")
+    if set(digests) != REQUIRED_RELEASE or any(not DIGEST.fullmatch(digest) for digest in digests.values()):
+        raise ValueError("Invalid promotion image set")
+    # Canonical hexadecimal tag, not an arbitrary string supplied by the manifest.
+    commit = bytes.fromhex(commit).hex()
     # The source tag must still match the scanned manifest. Never rebuild images.
     for service, digest in digests.items():
         if identify_digest(source_account, service, commit) != digest:
@@ -64,14 +74,14 @@ def promote(digests, source_account, account, commit, work):
     if account == source_account:
         return
     scanner = os.environ.get("SKOPEO_IMAGE", "")
-    if not re.fullmatch(r"[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}", scanner):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9./:_-]*@sha256:[a-f0-9]{64}", scanner):
         raise ValueError("Provide approved digest-pinned Skopeo image")
     source, target = login(source_account), login(account)
     for service, digest in sorted(digests.items()):
         if identify_digest(account, service, commit) is None:
             invoke(["docker", "run", "--rm", "--mount",
                     f"type=bind,src={work / 'docker'},dst=/auth,readonly",
-                    scanner, "copy", "--all", "--preserve-digests", "--authfile", "/auth/config.json",
+                    "--", scanner, "copy", "--all", "--preserve-digests", "--authfile", "/auth/config.json",
                     f"docker://{source}/ec-{service}@{digest}", f"docker://{target}/ec-{service}:{commit}"])
         if identify_digest(account, service, commit) != digest:
             raise RuntimeError("Target image digest mismatch")
@@ -159,21 +169,26 @@ def deployments(cluster, service):
     return result.get("serviceDeployments", [])
 
 
+def deployment_status(cluster, service, task):
+    latest = max(deployments(cluster, service), key=lambda x: x["createdAt"], default=None)
+    if latest is None:
+        return None
+    revision = aws("ecs", "describe-service-revisions",
+                   "--service-revision-arns", latest["targetServiceRevisionArn"])
+    versions = revision.get("serviceRevisions", [])
+    if len(versions) != 1 or versions[0].get("taskDefinition") != task:
+        return None
+    return latest["status"]
+
+
 def wait_service(cluster, service, task):
     deadline = time.monotonic() + 65 * 60
     while time.monotonic() < deadline:
-        entries = deployments(cluster, service)
-        latest = max(entries, key=lambda x: x["createdAt"], default=None)
-        if latest:
-            revision = aws("ecs", "describe-service-revisions",
-                           "--service-revision-arns", latest["targetServiceRevisionArn"])
-            versions = revision.get("serviceRevisions", [])
-            if len(versions) == 1 and versions[0].get("taskDefinition") == task:
-                status = latest["status"]
-                if status in FAILED:
-                    raise RuntimeError("ECS deployment failed; inspect native rollback before further changes")
-                if status == "SUCCESSFUL" and service_stable(cluster, service, task):
-                    return
+        status = deployment_status(cluster, service, task)
+        if status in FAILED:
+            raise RuntimeError("ECS deployment failed; inspect native rollback before further changes")
+        if status == "SUCCESSFUL" and service_stable(cluster, service, task):
+            return
         time.sleep(20)
     raise RuntimeError("ECS did not report successful deployment before deadline")
 
@@ -261,7 +276,7 @@ def smoke(cfg):
                 raise RuntimeError("HTTP health check failed")
 
 
-def release(manifest_path, workspace, environment, operation, work):
+def release(value, workspace, environment, operation, work):
     if environment not in {"test", "stg", "prod"} or operation not in {"deploy", "rollback"}:
         raise ValueError("Invalid release operation")
     cfg = json.loads(os.environ.pop("TFVARS_JSON"))
@@ -273,7 +288,6 @@ def release(manifest_path, workspace, environment, operation, work):
     role = f"arn:aws:iam::{account}:role/ec-{environment}-github-app-release"
     if os.environ["APP_RELEASE_ROLE_ARN"] != role or (environment != "prod" and account != source) or (environment == "prod" and account == source):
         raise ValueError("Unexpected account or role")
-    value = json.loads(manifest_path.read_text())
     digests = decode_manifest(value, source)
     refs = target_refs(digests, account)
     os.environ.update(AWS_REGION="ap-northeast-1", AWS_DEFAULT_REGION="ap-northeast-1", AWS_PAGER="",
@@ -310,9 +324,15 @@ def release(manifest_path, workspace, environment, operation, work):
 
 def main():
     try:
-        manifest_path, environment, operation = sys.argv[1:]
+        environment, operation = sys.argv[1:]
+        # The workflow verifies this artifact before invoking the release script.
+        # No user-controlled path is accepted by the command-line interface.
+        manifest_path = Path("release-candidate.json")
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise ValueError("Missing or invalid release manifest")
+        value = json.loads(manifest_path.read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as directory:
-            release(Path(manifest_path), Path.cwd(), environment, operation, Path(directory))
+            release(value, Path.cwd(), environment, operation, Path(directory))
     except (ValueError, RuntimeError, KeyError, OSError, subprocess.TimeoutExpired, urllib.error.URLError):
         # Never print raw provider errors, configuration secrets or credentials.
         print("::error::Release halted. Inspect the last successful stage and native deployment status before recovery.")
