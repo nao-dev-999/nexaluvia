@@ -1,6 +1,7 @@
 variable "synthetics" {
   type = object({
     enabled      = optional(bool, false)
+    singapore_enabled = optional(bool, false)
     top_text     = optional(string, "")
     product_path = optional(string, "")
     product_text = optional(string, "")
@@ -9,10 +10,10 @@ variable "synthetics" {
   })
   default = {}
   validation {
-    condition = !var.synthetics.enabled || (
+    condition = (!var.synthetics.singapore_enabled || var.synthetics.enabled) && (!var.synthetics.enabled || (
       length(var.synthetics.top_text) > 0 && length(var.synthetics.product_text) > 0 &&
       can(regex("^/[A-Za-z0-9/_-]+$", var.synthetics.product_path)) && length(var.synthetics.admin_text) > 0
-    )
+    ))
     error_message = "Enabled canaries require approved public product path and fixed text for all three pages."
   }
 }
@@ -110,5 +111,5 @@ resource "aws_cloudwatch_metric_alarm" "synthetics" {
   comparison_operator = "LessThanThreshold"
   treat_missing_data  = "breaching"
   dimensions          = { CanaryName = each.value.name }
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [each.key == "admin-login" ? aws_sns_topic.alert.arn : local.high_topic_arn]
 }

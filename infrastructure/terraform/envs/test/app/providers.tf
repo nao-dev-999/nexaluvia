@@ -44,3 +44,10 @@ module "profile" {
   environment = local.environment
   load_test   = var.load_test
 }
+
+provider "aws" {
+  alias = "singapore"
+  region = "ap-southeast-1"
+  allowed_account_ids = [var.account_id]
+  default_tags { tags = local.tags }
+}

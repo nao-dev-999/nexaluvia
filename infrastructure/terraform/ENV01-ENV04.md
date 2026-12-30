@@ -68,3 +68,20 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - IAM Identity Centerグループ/個人属性・infra用ポリシー・GitHub環境の保護・SCP/緊急ユーザー整備。管理アカウントでの設定は本PRの対象外。運用者のECS/Scheduler更新権限はIAM上フィールド単位で限定できないため、実運用前に操作API/承認による追加制約が必要。
 - 通知の高/中重要度の厳密な分離、電話、警告抑制/集約、全監視閾値・予算額、コスト異常・TerraformドリフトのAWS認証付き検査、Singapore外形監視、他リージョン監査、日次ログ退避本体。
 - AWSアカウント既存設定・実値確認、DB用Lambda layerのビルド・試験、マルウェア隔離の事前移行、State初回コピー、設計の停止起動順と延長、通知・障害復旧・実環境plan/apply。実環境の稼働は未承認・未検証。
+
+## 運用・残差分の追加実装（第3段階）
+
+- `enable_operator_control`: ec-ops の直接 ECS/Scheduler/Step Functions 更新および PassRole を明示拒否し、環境専用 Lambda の呼出しに限定した。Lambda は `scale`（profile の最小〜最大台数）、`schedule`（既存ターゲットとロールを照合した上で有効/無効だけ変更）、`retry`（許可済み BT リスト、対象日、UUID のみ）を処理する。BT0016 は既存の二者承認を経由する。台数変更は一時操作で Auto Scaling が再調整する場合がある。CloudTrail Lambda データイベントは運用監査で追加確認する。
+- `cost_monitor`（dev/prod base）: アカウント単位 AWS Cost Anomaly Detection の日次メール、想定費用比の50%超過を基準とする閾値、AWS Budgets の80/100%通知を定義。予算額・メールは入力値（USD）、初期無効。Budget API の比較条件は GREATER_THAN（境界ちょうどではない）。既存 AWS Services モニター/予算は事前importし、payer/linked account権限・利用可能性を確認する。
+- Terraformドリフト: 毎日05:15 JSTのGitHub Actionsを追加。main限定、リポジトリ変数 `TERRAFORM_DRIFT_ENABLED=true`、各環境の保護された `<env>-drift` Environment、変数 `DRIFT_ROLE_ARN`、秘密 `TFVARS_BASE/DATA/APP`（rootごとのJSON）が必要。`operator_access.approved_drift_policy_arn` は管理者が審査した読み取り専用の環境別customer-managed policyを指定する。OIDCと一時ファイルを使用し、planの出力・state・秘密を公開しない。exit 2は差分、exit 1は検査失敗。lockを取得しないためapply時間帯と重ねないこと。GitHub通知を使う。SNS連携は別途通知運用を設定する。
+- Singapore: prodの `synthetics.singapore_enabled=true` でtop/productを東京と別に1分間隔、3/3のアラームで監視する。Singapore専用S3/KMS/SNS（31日）を作る。adminは東京VPC限定。メールは両リージョンで購読承認が必要。
+- `enable_work_exec=true`（prod app）: workイメージ指定時のみECS Execのクラスタ監査設定を有効化し、KMS暗号化・/ec/prod/work/appにセッションを記録する。ECS Execの要件上workのみroot FSの書込みを許可し、initプロセスを有効化する。イメージにはscript/cat、DBクライアント、RDS CAが必要。個人DB秘密を使い、共用Secretは注入しない。管理者が `work_exec` output の固定task definition/subnets/SGで `--enable-execute-command`、パブリックIPなしで起動し、承認済みDB担当が接続する。作業完了後は管理者が停止。SSM直接StartSessionを拒否する。実機の監査ログ・接続権限テストは必須。
+- prodの高・中SNSを分離し、ECS CPU/メモリ70/90%のWarnのみ複合アラームでCritical中の重複を抑制。東京public canary/GuardDuty/一部重大業務アラームを高へ、管理画面外形監視を中へ。電話のサービス・同一通知の1時間抑制・全アラーム横断の厳密な集約は未確定。CloudWatchのservice/data/jobダッシュボードを作成する。
+- CloudTrailのS3データイベントはfiles/archive/oplogsに限定して読み書きを記録する。devが非本番共有アカウントを管理する。
+- BT0018: Javaの実行入口を追加（他バッチは未実装として終了9）。JST日付、DBアドバイザリロック、batch_runsの異常終了/開始/完了更新、CloudWatch Logsとoperation_logsのGZIP JSON Lines保存、S3再読込件数検証・1回再出力、対象日パスへの上書きを実装。ログの原文はJSON `message` に可逆で保持。操作ログは既存oplogs bucket（Object Lock）、それ以外はlogs。古い日付の誤上書き防止のため対象日を直近13日以内に制限する（14日保持に対し保守的）。一時ファイルを使うためECSの空き容量と単一PUTの5GB上限を負荷試験する。DBのマイグレーション、batchユーザーの権限（batch_runsのSELECT/INSERT/UPDATE、operation_logsのSELECT）、`/opt/certs/global-bundle.pem`、`NEXALUVIA_BATCH_DB_NAME/USER`を投入する。Secret ARNはbaseのruntime_db_secret_arnsから渡し、起動時にAWSCURRENTを取得し接続時の認証失敗を1回再取得する。ユーザー名は環境変数として実値（秘密ではない）を供給する。APIは既存共通ロガーの外部APIイベントからメトリクスを抽出する。バッチのCloudWatch/S3/DB実機試験は未実施。
+- 注意: 既存のREADME前半の旧「未実装」記載は段階履歴であり、この節が最新版。前述のバックアップ時刻はcron(0 0 * * ? *) = 09:00 JSTに変更済み。
+
+### 現時点で残るもの
+- 各環境のAWS plan/apply/結合試験、正式ドメイン/商品/通知先/予算/認証情報、Identity Center/SCP/緊急ユーザーの組織管理、電話サービスに特有の抑制・全監視の重要度と集約の完全な照合。
+- メンテナンス時のRedis/ALB切替・停止延長の業務側実装、管理者のworkタスク起動停止運用、AWS Lambda/コンテナイメージの実機試験。
+- API DBコネクションプールのSecret再取得、ログイン・ブラウザ・注文・メール送信・外部ファイル等の業務イベントは対応する業務機能の実装と合わせて検証する。BT0018以外の業務バッチ及び共通Spring Batch基盤は別WBS。本PRで全業務処理が稼働することは意味しない。

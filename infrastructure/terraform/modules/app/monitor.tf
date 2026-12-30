@@ -3,7 +3,7 @@ variable "alert_emails" {
   default = []
 }
 resource "aws_sns_topic" "alert" {
-  name              = "${local.name}-alerts"
+  name              = var.environment == "prod" ? "prod-alert-mid" : "${local.name}-alerts"
   kms_master_key_id = aws_kms_key.alert.arn
 }
 resource "aws_sns_topic_subscription" "email" {
@@ -72,10 +72,10 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
   datapoints_to_alarm = 3
   threshold           = 90
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  treat_missing_data  = "notBreaching"
+  treat_missing_data  = "missing"
   dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = aws_ecs_service.main[each.key].name }
-  alarm_actions       = [aws_sns_topic.alert.arn]
-  ok_actions          = [aws_sns_topic.alert.arn]
+  alarm_actions       = [local.high_topic_arn]
+  ok_actions          = [local.high_topic_arn]
 }
 
 resource "aws_kms_key" "alert" {
@@ -125,10 +125,10 @@ resource "aws_cloudwatch_metric_alarm" "ecs_memory" {
   datapoints_to_alarm = 3
   threshold           = 90
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  treat_missing_data  = "notBreaching"
+  treat_missing_data  = "missing"
   dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = each.key }
-  alarm_actions       = [aws_sns_topic.alert.arn]
-  ok_actions          = [aws_sns_topic.alert.arn]
+  alarm_actions       = [local.high_topic_arn]
+  ok_actions          = [local.high_topic_arn]
 }
 resource "aws_cloudwatch_metric_alarm" "elb_errors" {
   alarm_name          = "${local.name}-elb-5xx"

@@ -60,5 +60,5 @@ resource "aws_cloudwatch_metric_alarm" "guardduty" {
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [local.high_topic_arn]
 }

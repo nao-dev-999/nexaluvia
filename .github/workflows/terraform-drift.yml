@@ -1,0 +1,83 @@
+name: Terraform drift
+on:
+  schedule:
+    - cron: '15 20 * * *' # 05:15 JST
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && vars.TERRAFORM_DRIFT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        environment: [dev, test, stg, prod]
+        layer: [base, data, app]
+    environment: ${{ matrix.environment }}-drift
+    concurrency:
+      group: terraform-drift-${{ matrix.environment }}-${{ matrix.layer }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/envs/${{ matrix.environment }}/${{ matrix.layer }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Read-only drift plan
+        env:
+          AWS_ROLE_ARN: ${{ vars.DRIFT_ROLE_ARN }}
+          AWS_REGION: ap-northeast-1
+          TFVARS_JSON: ${{ secrets[format('TFVARS_{0}', matrix.layer)] }}
+          ENVIRONMENT: ${{ matrix.environment }}
+          LAYER: ${{ matrix.layer }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          export AWS_WEB_IDENTITY_TOKEN_FILE="$work/oidc"
+          export AWS_ROLE_SESSION_NAME="terraform-drift-${GITHUB_RUN_ID}"
+          export TF_IN_AUTOMATION=1 TF_INPUT=0
+          python3 - "$work" <<'PY'
+          import json, os, pathlib, re, sys, urllib.request
+          p = pathlib.Path(sys.argv[1])
+          cfg = json.loads(os.environ["TFVARS_JSON"])
+          if not re.fullmatch(r"\d{12}", cfg.get("account_id", "")):
+              raise SystemExit("Invalid account")
+          account = cfg["account_id"]
+          role = f"arn:aws:iam::{account}:role/ec-{os.environ['ENVIRONMENT']}-github-drift"
+          if os.environ["AWS_ROLE_ARN"] != role:
+              raise SystemExit("Unexpected drift role")
+          if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", cfg.get("state_bucket", "")):
+              raise SystemExit("Invalid state bucket")
+          (p / "input.tfvars.json").write_text(json.dumps(cfg))
+          (p / "backend.hcl").write_text(
+              f'bucket = "{cfg["state_bucket"]}"\nkey = "{os.environ["ENVIRONMENT"]}/{os.environ["LAYER"]}/terraform.tfstate"\n'
+          )
+          req = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com",
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          with urllib.request.urlopen(req, timeout=15) as res:
+              (p / "oidc").write_text(json.load(res)["value"])
+          PY
+          unset TFVARS_JSON
+          # Do not print plan or provider diagnostics containing state-derived values.
+          if ! terraform init -input=false -backend-config="$work/backend.hcl" >"$work/init.log" 2>&1; then
+            echo "::error::Terraform initialization failed; inspect configuration locally."
+            exit 1
+          fi
+          rc=0
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color -var-file="$work/input.tfvars.json" >"$work/plan.log" 2>&1 || rc=$?
+          case "$rc" in
+            0) echo "No drift" ;;
+            2) echo "::error::Terraform drift detected; review without applying."; exit 2 ;;
+            *) echo "::error::Terraform plan failed; inspect configuration locally."; exit 1 ;;
+          esac

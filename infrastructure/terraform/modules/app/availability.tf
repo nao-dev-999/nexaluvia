@@ -30,7 +30,7 @@ resource "aws_cloudwatch_metric_alarm" "tasks_zero" {
   comparison_operator = "LessThanThreshold"
   treat_missing_data  = "breaching"
   dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = each.key }
-  alarm_actions       = var.config.shutdown ? [] : [aws_sns_topic.alert.arn]
+  alarm_actions       = var.config.shutdown ? [] : [local.high_topic_arn]
 }
 resource "aws_cloudwatch_metric_alarm" "task_shortage" {
   for_each            = local.active_services

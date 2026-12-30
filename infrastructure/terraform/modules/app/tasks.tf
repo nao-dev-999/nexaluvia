@@ -28,19 +28,26 @@ resource "aws_ecs_task_definition" "job" {
     image                  = each.value
     user                   = "1000"
     essential              = true
-    readonlyRootFilesystem = true
+    readonlyRootFilesystem = !(each.key == "work" && local.work_exec_enabled)
+    linuxParameters = each.key == "work" && local.work_exec_enabled ? { initProcessEnabled = true } : null
     stopTimeout            = 120
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
-    environment = [
+    environment = concat([
       { name = "NEXALUVIA_ENV", value = var.environment },
       { name = "NEXALUVIA_DATABASE_HOST", value = var.endpoints.database },
       { name = "NEXALUVIA_OPENSEARCH_HOST", value = var.endpoints.search },
-      { name = "TZ", value = "UTC" }
-    ]
-    secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
+      { name = "TZ", value = "UTC" },
+      { name = "NEXALUVIA_LOGS_BUCKET", value = var.bucket_names["logs"] },
+      { name = "NEXALUVIA_OPLOGS_BUCKET", value = var.bucket_names["oplogs"] }
+    ], each.key == "batch" && contains(keys(var.runtime_db_secret_arns), "batch") ? [{ name = "NEXALUVIA_BATCH_DB_SECRET_ARN", value = var.runtime_db_secret_arns["batch"] }] : [])
+    secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v } if each.key != "work"]
     logConfiguration = local.app_log_configuration[each.key]
   }], try(local.router_definitions[each.key], [])))
   lifecycle {
+    precondition {
+      condition = each.key != "work" || length(lookup(var.secret_arns, "work", {})) == 0
+      error_message = "Work tasks use individual operator database credentials, never injected shared secrets."
+    }
     precondition {
       condition     = can(regex("@sha256:[a-f0-9]{64}$", each.value))
       error_message = "Job image must be pinned by SHA-256 digest."
@@ -48,3 +55,25 @@ resource "aws_ecs_task_definition" "job" {
   }
 }
 output "job_task_definition_arns" { value = { for k, v in aws_ecs_task_definition.job : k => v.arn } }
+
+
+variable "enable_work_exec" {
+  type = bool
+  default = false
+}
+locals {
+  work_exec_enabled = var.enable_work_exec && var.environment == "prod" && contains(keys(local.jobs), "work")
+}
+output "work_exec" {
+  value = local.work_exec_enabled ? {
+    cluster = aws_ecs_cluster.main.arn
+    task_definition = aws_ecs_task_definition.job["work"].arn
+    subnets = var.network.subnets.app
+    security_group = var.network.sg_ids.work
+  } : null
+}
+
+variable "runtime_db_secret_arns" {
+  type = map(string)
+  default = {}
+}

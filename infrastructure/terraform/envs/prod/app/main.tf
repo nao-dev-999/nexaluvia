@@ -12,6 +12,9 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
+  runtime_db_secret_arns = try(data.terraform_remote_state.base.outputs.runtime_db_secret_arns, {})
+  enable_operator_control = var.enable_operator_control
+  enable_work_exec = var.enable_work_exec
   enable_security_events      = var.enable_security_events
   synthetics                  = var.synthetics
   enable_business_metrics     = var.enable_business_metrics
@@ -30,7 +33,7 @@ module "app" {
   enable_shutdown_schedule    = var.enable_shutdown_schedule
   database_cluster_identifier = "ec-${local.environment}"
   alert_emails                = var.alert_emails
-  providers                   = { aws = aws, aws.global = aws.global }
+  providers                   = { aws = aws, aws.global = aws.global, aws.singapore = aws.singapore }
   public_zone_id              = var.public_zone_id
   account_id                  = var.account_id
   bucket_names                = data.terraform_remote_state.data.outputs.bucket_names
@@ -138,6 +141,7 @@ variable "browser_error_threshold" {
 variable "synthetics" {
   type = object({
     enabled      = optional(bool, false)
+    singapore_enabled = optional(bool, false)
     top_text     = optional(string, "")
     product_path = optional(string, "")
     product_text = optional(string, "")
@@ -151,3 +155,17 @@ variable "enable_security_events" {
   type    = bool
   default = false
 }
+
+variable "enable_operator_control" {
+  type = bool
+  default = false
+}
+output "operator_control_arn" { value = module.app.operator_control_arn }
+
+variable "enable_work_exec" {
+  type = bool
+  default = false
+}
+output "work_exec" { value = module.app.work_exec }
+
+output "alert_high_topic_arn" { value = module.app.alert_high_topic_arn }

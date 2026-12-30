@@ -125,5 +125,5 @@ resource "aws_cloudwatch_metric_alarm" "job_watch" {
   threshold           = 1
   comparison_operator = each.key == "JobWatchHeartbeat" ? "LessThanThreshold" : "GreaterThanOrEqualToThreshold"
   treat_missing_data  = each.key == "JobWatchHeartbeat" ? "breaching" : "notBreaching"
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [each.key == "JobWatchHeartbeat" ? local.high_topic_arn : aws_sns_topic.alert.arn]
 }

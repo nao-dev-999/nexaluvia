@@ -144,6 +144,19 @@ resource "aws_lb_listener_rule" "api" {
 }
 resource "aws_ecs_cluster" "main" {
   name = local.name
+  dynamic "configuration" {
+    for_each = local.work_exec_enabled ? [1] : []
+    content {
+      execute_command_configuration {
+        kms_key_id = var.data_key_arn
+        logging = "OVERRIDE"
+        log_configuration {
+          cloud_watch_encryption_enabled = true
+          cloud_watch_log_group_name = "/ec/${var.environment}/work/app"
+        }
+      }
+    }
+  }
   setting {
     name  = "containerInsights"
     value = "enabled"

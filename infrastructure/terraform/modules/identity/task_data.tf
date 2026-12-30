@@ -15,7 +15,7 @@ locals {
     api   = [{ bucket = "files", prefixes = ["import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] }]
     batch = [
       { bucket = "files", prefixes = ["inbound/", "work/", "outbound/", "report/", "import/products/", "import/prices/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] },
-      { bucket = "oplogs", prefixes = ["operation/"], actions = ["s3:PutObject", "s3:AbortMultipartUpload"] },
+      { bucket = "oplogs", prefixes = ["operation/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] },
       { bucket = "logs", prefixes = ["www/", "admin/", "api/", "batch/", "aurora/", "vpcflow/", "cloudfront/"], actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"] }
     ]
   }
@@ -89,7 +89,24 @@ resource "aws_iam_role_policy" "batch_log_archive" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["logs:FilterLogEvents", "logs:DescribeLogStreams"]
-      Resource = concat([for s in ["www", "admin", "api", "batch"] : "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${s}/*"], ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/${local.name}/postgresql"])
+      Resource = concat([for s in ["www", "admin", "api", "batch"] : "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${s}/*"], ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/${local.name}/postgresql:*"])
     }]
+  })
+}
+
+
+# ECS Exec agent runs only in the explicitly enabled production work task.
+resource "aws_iam_role_policy" "work_exec" {
+  count = var.environment == "prod" ? 1 : 0
+  name = "work-session-audit"
+  role = aws_iam_role.task["work"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {Effect = "Allow", Action = ["ssmmessages:CreateControlChannel", "ssmmessages:CreateDataChannel", "ssmmessages:OpenControlChannel", "ssmmessages:OpenDataChannel"], Resource = "*"},
+      {Effect = "Allow", Action = ["logs:DescribeLogGroups"], Resource = "*"},
+      {Effect = "Allow", Action = ["logs:DescribeLogStreams", "logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/prod/work/app", "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/prod/work/app:log-stream:*"]},
+      {Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.key_arn}
+    ]
   })
 }

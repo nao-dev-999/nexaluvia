@@ -43,5 +43,34 @@ class Approval(unittest.TestCase):
         with self.assertRaises(ValueError):
             approval.identity({"requestContext":{"authorizer":{"iam":{"userArn":"arn:aws:sts::123456789012:assumed-role/arbitrary/NAO"}}}})
 
+
+operator = load("operator", "app/lambda/operator_control.py")
+
+class Operator(unittest.TestCase):
+    config = {
+        "services": {"api": [2, 10]},
+        "schedules": {"01": {}},
+        "manual": "test-manual",
+    }
+
+    def test_scale_bounds(self):
+        self.assertEqual(operator.validate({"action": "scale", "service": "api", "count": 5}, self.config), "scale")
+        for count in [0, 11, True, "2"]:
+            with self.assertRaises(ValueError):
+                operator.validate({"action": "scale", "service": "api", "count": count}, self.config)
+
+    def test_schedule_fields(self):
+        self.assertEqual(operator.validate({"action": "schedule", "jobnet": "01", "enabled": False}, self.config), "schedule")
+        with self.assertRaises(ValueError):
+            operator.validate({"action": "schedule", "jobnet": "01", "enabled": False, "target": "other"}, self.config)
+
+    def test_retry(self):
+        req = {"action": "retry", "jobs": ["BT0016"], "target_date": "2026-01-05",
+               "request_id": "12345678-1234-1234-1234-123456789012"}
+        self.assertEqual(operator.validate(req, self.config), "retry")
+        for jobs in [["BT0017"], ["BT0016", "BT0016"], []]:
+            with self.assertRaises(ValueError):
+                operator.validate(dict(req, jobs=jobs), self.config)
+
 if __name__ == "__main__":
     unittest.main()

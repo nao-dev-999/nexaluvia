@@ -30,6 +30,13 @@ locals {
     }, var.environment != "stg" ? {
     OrderCount = { service = "api", type = "app", threshold = 0, stat = "Sum", period = 1800, missing = "breaching", value = "1" }
   } : {})
+  external_patterns = {
+    AuthorizationAttemptCount = "{ $.event = \"end\" && $.system = \"IF0001\" && $.operation = \"与信\" }"
+    AuthorizationFailureCount = "{ $.event = \"end\" && $.system = \"IF0001\" && $.operation = \"与信\" && ($.result = \"failure\" || $.result = \"timeout\") }"
+    PaymentApiErrorCount = "{ $.event = \"end\" && $.system = \"IF0001\" && ($.level = \"WARN\" || $.level = \"ERROR\") }"
+    OtherExternalApiErrorCount = "{ $.event = \"end\" && $.system != \"IF0001\" && ($.level = \"WARN\" || $.level = \"ERROR\") }"
+    ExternalApiTimeoutCount = "{ $.event = \"end\" && $.result = \"timeout\" }"
+  }
   business_filters = { for k, v in local.business_metrics : k => v if local.business_enabled && contains(keys(aws_cloudwatch_log_group.classified), "${v.service}/${v.type}") }
   app_errors       = local.business_enabled ? { for k, v in aws_cloudwatch_log_group.classified : split("/", k)[0] => v if endswith(k, "/app") && contains(["www", "admin", "api", "batch"], split("/", k)[0]) } : {}
 }
@@ -39,7 +46,7 @@ resource "aws_cloudwatch_log_metric_filter" "business" {
   for_each       = local.business_filters
   name           = "${local.name}-${each.key}"
   log_group_name = aws_cloudwatch_log_group.classified["${each.value.service}/${each.value.type}"].name
-  pattern        = "{ $.metric = \"${each.key}\" }"
+  pattern        = lookup(local.external_patterns, each.key, "{ $.metric = \"${each.key}\" }")
   metric_transformation {
     name      = each.key
     namespace = local.job_namespace
@@ -57,7 +64,7 @@ resource "aws_cloudwatch_metric_alarm" "business" {
   threshold           = each.value.threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = each.value.missing
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [contains(["PaymentApiErrorCount","OtherExternalApiErrorCount","ExternalApiTimeoutCount","DbPoolWaitingCount","DbLockWaitingCount"], each.key) ? local.high_topic_arn : aws_sns_topic.alert.arn]
 }
 resource "aws_cloudwatch_metric_alarm" "authorization_failure" {
   count               = local.business_enabled ? 1 : 0

@@ -134,7 +134,7 @@ resource "aws_cloudwatch_metric_alarm" "job_dlq" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   dimensions          = { QueueName = aws_sqs_queue.job_dlq[0].name }
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [local.high_topic_arn]
 }
 resource "aws_cloudwatch_metric_alarm" "job_failure" {
   for_each            = aws_sfn_state_machine.jobnet
@@ -148,6 +148,6 @@ resource "aws_cloudwatch_metric_alarm" "job_failure" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   dimensions          = { StateMachineArn = each.value.arn }
-  alarm_actions       = [aws_sns_topic.alert.arn]
+  alarm_actions       = [local.high_topic_arn]
 }
 output "jobnet_arns" { value = { for k, v in aws_sfn_state_machine.jobnet : k => v.arn } }
