@@ -59,6 +59,55 @@ data "aws_iam_policy_document" "bucket" {
     }
   }
   dynamic "statement" {
+    for_each = contains(["logs", "waf-logs"], each.key) ? [1] : []
+    content {
+      sid       = "AWSLogDeliveryWrite"
+      actions   = ["s3:PutObject"]
+      resources = [each.key == "logs" ? "${each.value.arn}/cloudfront/*" : "${each.value.arn}/AWSLogs/${var.account_id}/*"]
+      principals {
+        type        = "Service"
+        identifiers = ["delivery.logs.amazonaws.com"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "aws:SourceAccount"
+        values   = [var.account_id]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "s3:x-amz-acl"
+        values   = ["bucket-owner-full-control"]
+      }
+      condition {
+        test     = "ArnLike"
+        variable = "aws:SourceArn"
+        values   = ["arn:aws:logs:us-east-1:${var.account_id}:*"]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = contains(["logs", "waf-logs"], each.key) ? [1] : []
+    content {
+      sid       = "AWSLogDeliveryAclCheck"
+      actions   = ["s3:GetBucketAcl", "s3:ListBucket"]
+      resources = [each.value.arn]
+      principals {
+        type        = "Service"
+        identifiers = ["delivery.logs.amazonaws.com"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "aws:SourceAccount"
+        values   = [var.account_id]
+      }
+      condition {
+        test     = "ArnLike"
+        variable = "aws:SourceArn"
+        values   = ["arn:aws:logs:us-east-1:${var.account_id}:*"]
+      }
+    }
+  }
+  dynamic "statement" {
     for_each = each.key == "alb-logs" ? [1] : []
     content {
       sid       = "ALBLogDelivery"

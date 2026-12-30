@@ -32,6 +32,7 @@ module "network" {
   cloudfront_sg_id   = var.cloudfront_sg_id
 }
 module "keys" {
+  account_id  = var.account_id
   providers   = { aws = aws, aws.osaka = aws.osaka }
   source      = "../../../modules/keys"
   environment = local.environment

@@ -43,12 +43,14 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - enable_ecr_replicationはprodのレジストリ設定を専有管理する場合のみ有効化。既存設定との統合が必要。既存タグの遡及レプリケーションは対象外。
 - enable_malware_scanは対象S3プレフィックスのGuardDuty Malware Protectionを有効にする。タグがTHREATS_FOUNDのオブジェクトへの読み取りは禁止。スキャン完了前の読み取り制御・通知は別途必要。
 - imagesにARM64対応のlog-routerをdigest指定した場合、FireLensでアプリ・ジョブログをサービス別CloudWatch Logsへ送信する。未指定時はawslogs。Fargateの非rootルーター起動、メモリサイズと実イメージは事前に検証する。
+- enable_edge_s3_logs=trueでCloudFront標準ログv2とWAFのS3配信を有効化。ログ配信権限・KMS権限を定義し、CloudFrontはcookie、query string、referrerを記録項目に含めない。WAFは既存のredactionを維持。実配信の検証後に切り替える。
+- enable_guardduty_alerts=trueはdev/prodで重要度7以上の検知をEventBridge・CloudWatchメトリクス経由でSNSに通知する。監査機能を有効化してからテストする。
 - ECSメモリ、ELB自身の5xx、RDSデッドロック、検索空き容量、VPN両系断のアラームを追加。閾値・データ欠損時の運用は環境構築後に調整する。
 
 ## 未実装・設計差分（完了扱い不可）
 - 社内DNSフォワーダー/Route 53 Resolver、SG切替及びOAC許可の実環境検証。
-- IAM運用者・リリース権限、実際のSecrets Manager初期値/ローテーションLambda、GuardDuty通知・他リージョンのConfig/GuardDuty、既存監査設定との統合。
-- S3注文月基準archive期限・レプリカlifecycle、CloudFrontログ、WAFログS3配信（現状CloudWatch Logs）、State大阪コピー、ログ詳細分類・S3アーカイブ、マルウェアスキャン完了前の隔離。
+- IAM運用者・リリース権限、実際のSecrets Manager初期値/ローテーションLambda、GuardDuty通知の実動作・他リージョンのConfig/GuardDuty、既存監査設定との統合。
+- S3注文月基準archive期限・レプリカlifecycle、CloudFront/WAFのS3実配信確認、State大阪コピー、ログ詳細分類・S3アーカイブ、マルウェアスキャン完了前の隔離。
 - 業務バッチアプリ本体・ジョブ期限監視Lambda・BT0016承認ワークフロー、ECS/Step Functions実行結果の検証、アプリ環境変数・ヘルスチェック実機確認。
 - サービス別カナリア停止条件、CloudWatch業務メトリクス・Synthetics・残りの監視項目、停止起動順・延長の実環境検証。
 - TFLint/Trivy/Sonar、実環境plan、障害時復旧・カナリア切戻し試験。設計差分が残るため、本番稼働できる構成ではない。
