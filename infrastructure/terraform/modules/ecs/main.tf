@@ -48,7 +48,7 @@ resource "aws_ecs_task_definition" "main" {
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = each.value.port, protocol = "tcp" }]
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
-    environment            = [for k, v in merge({
+    environment = [for k, v in merge({
       NEXALUVIA_ENV             = var.environment
       NEXALUVIA_DATABASE_HOST   = var.endpoints.database
       NEXALUVIA_REDIS_HOST      = var.endpoints.cache
@@ -221,7 +221,7 @@ resource "aws_ecs_task_definition" "job" {
     linuxParameters        = each.key == "work" && var.local_work_exec_enabled ? { initProcessEnabled = true } : null
     stopTimeout            = 120
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
-    environment            = concat([
+    environment = concat([
       { name = "NEXALUVIA_ENV", value = var.environment },
       { name = "NEXALUVIA_DATABASE_HOST", value = var.endpoints.database },
       { name = "NEXALUVIA_OPENSEARCH_HOST", value = var.endpoints.search },

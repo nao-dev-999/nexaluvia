@@ -30,7 +30,7 @@ resource "aws_s3_bucket_policy" "singapore_canary" {
   provider = aws.singapore
   count    = var.local_singapore_enabled ? 1 : 0
   bucket   = aws_s3_bucket.singapore_canary[0].id
-  policy   = jsonencode({
+  policy = jsonencode({
     Version   = "2012-10-17",
     Statement = [{ Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [aws_s3_bucket.singapore_canary[0].arn, "${aws_s3_bucket.singapore_canary[0].arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }]
   })

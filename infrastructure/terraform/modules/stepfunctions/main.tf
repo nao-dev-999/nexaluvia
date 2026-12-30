@@ -3,10 +3,10 @@ resource "terraform_data" "ready_aws_sfn_state_machine_jobnet" {
 }
 
 resource "aws_sfn_state_machine" "jobnet" {
-  for_each   = var.local_job_workflows
-  name       = "${var.environment}-jn-${each.key}"
-  role_arn   = var.aws_iam_role_workflow[0].arn
-  type       = "STANDARD"
+  for_each = var.local_job_workflows
+  name     = "${var.environment}-jn-${each.key}"
+  role_arn = var.aws_iam_role_workflow[0].arn
+  type     = "STANDARD"
   definition = templatefile("${path.module}/jobs/jn-${each.key}.json.tftpl", {
     cluster_arn         = var.aws_ecs_cluster_main.arn
     batch_task          = var.aws_ecs_task_definition_job["batch"].arn

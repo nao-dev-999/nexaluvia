@@ -17,8 +17,8 @@ resource "aws_sns_topic_policy" "edge_alert" {
   provider = aws.global
   count    = var.environment == "dev" ? 0 : 1
   arn      = aws_sns_topic.edge_alert[0].arn
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }, Action = "sns:*", Resource = aws_sns_topic.edge_alert[0].arn },
       { Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "sns:Publish", Resource = aws_sns_topic.edge_alert[0].arn, Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } } }
@@ -39,9 +39,9 @@ resource "aws_sns_topic_subscription" "email" {
 }
 
 resource "aws_sns_topic_policy" "alert" {
-  arn    = aws_sns_topic.alert.arn
+  arn = aws_sns_topic.alert.arn
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }, Action = "sns:*", Resource = aws_sns_topic.alert.arn },
       {
@@ -62,8 +62,8 @@ resource "aws_sns_topic" "high" {
 }
 
 resource "aws_sns_topic_policy" "high" {
-  count  = var.environment == "prod" ? 1 : 0
-  arn    = aws_sns_topic.high[0].arn
+  count = var.environment == "prod" ? 1 : 0
+  arn   = aws_sns_topic.high[0].arn
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }, Action = "sns:*", Resource = aws_sns_topic.high[0].arn },
     { Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "sns:Publish", Resource = aws_sns_topic.high[0].arn, Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } } }
@@ -88,8 +88,8 @@ resource "aws_sns_topic_policy" "singapore_canary" {
   provider = aws.singapore
   count    = var.local_singapore_enabled ? 1 : 0
   arn      = aws_sns_topic.singapore_canary[0].arn
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }, Action = "sns:*", Resource = var.local_singapore_topic },
       { Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "sns:Publish", Resource = var.local_singapore_topic, Condition = { StringEquals = { "aws:SourceAccount" = var.account_id }, ArnLike = { "aws:SourceArn" = "arn:aws:cloudwatch:ap-southeast-1:${var.account_id}:alarm:${var.local_name}-canary-*" } } }

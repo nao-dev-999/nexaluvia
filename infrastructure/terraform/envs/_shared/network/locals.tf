@@ -1,5 +1,5 @@
 locals {
-  name    = "ec-${var.environment}"
+  name = "ec-${var.environment}"
   subnets = {
     public-a = { az = 0, cidr = cidrsubnet(var.cidr, 8, 0), tier = "public" }
     public-c = { az = 1, cidr = cidrsubnet(var.cidr, 8, 1), tier = "public" }

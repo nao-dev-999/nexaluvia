@@ -34,7 +34,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "audit" {
 resource "aws_s3_bucket_policy" "audit" {
   bucket = aws_s3_bucket.audit.id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [var.local_bucket_arn, "${var.local_bucket_arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } },
       { Effect = "Allow", Principal = { Service = "cloudtrail.amazonaws.com" }, Action = "s3:GetBucketAcl", Resource = var.local_bucket_arn, Condition = { StringEquals = { "aws:SourceArn" = var.local_trail_arn } } },

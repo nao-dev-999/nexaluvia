@@ -62,7 +62,7 @@ locals {
   deployment_targets = { for k, groups in {
     www   = [module.alb.aws_lb_target_group_main["www"].arn_suffix, try(module.alb.aws_lb_target_group_alternate["www"].arn_suffix, "")]
     admin = [module.alb.aws_lb_target_group_main["admin"].arn_suffix]
-    api   = [
+    api = [
       module.alb.aws_lb_target_group_main["api"].arn_suffix, try(module.alb.aws_lb_target_group_alternate["api"].arn_suffix, ""),
       module.alb.aws_lb_target_group_main["webhook"].arn_suffix, try(module.alb.aws_lb_target_group_alternate["webhook"].arn_suffix, "")
     ]
@@ -77,20 +77,20 @@ locals {
 locals {
   log_types        = { www = ["access", "app"], admin = ["access", "app"], api = ["access", "app", "external", "db"], batch = ["app", "external", "db"], migration = ["app"], work = ["app"] }
   firelens_enabled = contains(keys(var.images), "log-router")
-  log_groups       = merge(
+  log_groups = merge(
     { for k, v in module.cloudwatch.aws_cloudwatch_log_group_main : k => v.name },
     { for k, v in module.cloudwatch.aws_cloudwatch_log_group_job : k => v.name }
   )
   # The AWS for Fluent Bit ARM64 image is supplied by digest through the release flow.
   router_definitions = { for k, group in local.log_groups : k => [{
-    name                  = "log-router"
-    image                 = lookup(var.images, "log-router", "")
-    user                  = "1001"
-    essential             = true
-    memoryReservation     = 64
-    environment           = [{ name = "NEXALUVIA_LOG_TYPES", value = "^(${join("|", local.log_types[k])})$" }]
+    name              = "log-router"
+    image             = lookup(var.images, "log-router", "")
+    user              = "1001"
+    essential         = true
+    memoryReservation = 64
+    environment       = [{ name = "NEXALUVIA_LOG_TYPES", value = "^(${join("|", local.log_types[k])})$" }]
     firelensConfiguration = {
-      type    = "fluentbit"
+      type = "fluentbit"
       options = {
         "enable-ecs-log-metadata" = "true"
         "config-file-type"        = "file"
@@ -99,7 +99,7 @@ locals {
     }
     logConfiguration = {
       logDriver = "awslogs"
-      options   = {
+      options = {
         "awslogs-group"         = group
         "awslogs-region"        = "ap-northeast-1"
         "awslogs-stream-prefix" = "router"
@@ -109,7 +109,7 @@ locals {
   app_log_configuration = { for k, group in local.log_groups : k => (
     local.firelens_enabled ? {
       logDriver = "awsfirelens"
-      options   = tomap({
+      options = tomap({
         Name                    = "cloudwatch_logs"
         region                  = "ap-northeast-1"
         log_group_name          = "/ec/${var.environment}/${k}/app"
@@ -120,7 +120,7 @@ locals {
       })
       } : {
       logDriver = "awslogs"
-      options   = tomap({
+      options = tomap({
         "awslogs-group"         = "/ec/${var.environment}/${k}/app"
         "awslogs-region"        = "ap-northeast-1"
         "awslogs-stream-prefix" = "ecs"
@@ -148,7 +148,7 @@ locals {
 }
 
 locals {
-  name     = "ec-${var.environment}"
+  name = "ec-${var.environment}"
   services = {
     www   = { port = 3000, cpu = var.config.www_cpu, memory = var.config.www_cpu * 2, health = "/health" }
     admin = { port = 3000, cpu = var.config.www_cpu, memory = var.config.www_cpu * 2, health = "/health" }
@@ -186,10 +186,10 @@ locals {
 }
 
 locals {
-  security_enabled  = var.enable_security_events && var.environment != "dev"
+  security_enabled = var.enable_security_events && var.environment != "dev"
   security_patterns = { for k, pattern in {
     malware = jsonencode({
-      source = ["aws.guardduty"]
+      source        = ["aws.guardduty"]
       "detail-type" = ["GuardDuty Malware Protection Object Scan Result"]
       detail = {
         s3ObjectDetails   = { bucketName = [var.bucket_names["images"], var.bucket_names["files"]] }
@@ -197,19 +197,19 @@ locals {
       }
     })
     config = jsonencode({
-      source = ["aws.config"]
+      source        = ["aws.config"]
       "detail-type" = ["Config Rules Compliance Change"]
-      detail = { newEvaluationResult = { complianceType = ["NON_COMPLIANT"] } }
+      detail        = { newEvaluationResult = { complianceType = ["NON_COMPLIANT"] } }
     })
     rotation = jsonencode({
-      source = ["aws.secretsmanager"]
+      source        = ["aws.secretsmanager"]
       "detail-type" = ["AWS Service Event via CloudTrail"]
-      detail = { eventSource = ["secretsmanager.amazonaws.com"], eventName = ["RotationFailed"] }
+      detail        = { eventSource = ["secretsmanager.amazonaws.com"], eventName = ["RotationFailed"] }
     })
     emergency = jsonencode({
-      source = [{ prefix = "aws." }]
+      source        = [{ prefix = "aws." }]
       "detail-type" = ["AWS API Call via CloudTrail", "AWS Console Sign In via CloudTrail"]
-      detail = { userIdentity = { userName = ["ec-emergency"] } }
+      detail        = { userIdentity = { userName = ["ec-emergency"] } }
     })
   } : k => pattern if local.security_enabled && (k == "malware" || var.environment == "prod") }
 }

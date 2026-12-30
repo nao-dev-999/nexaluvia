@@ -1,6 +1,6 @@
 resource "aws_iam_role" "backup" {
-  count              = var.environment == "prod" ? 1 : 0
-  name               = "${var.local_name}-backup"
+  count = var.environment == "prod" ? 1 : 0
+  name  = "${var.local_name}-backup"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "backup.amazonaws.com" }, Action = "sts:AssumeRole" }]
@@ -14,8 +14,8 @@ resource "aws_iam_role_policy_attachment" "backup" {
 }
 
 resource "aws_iam_role" "replication" {
-  count              = var.environment == "prod" ? 1 : 0
-  name               = "${var.local_name}-s3-replication"
+  count = var.environment == "prod" ? 1 : 0
+  name  = "${var.local_name}-s3-replication"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "s3.amazonaws.com" }, Action = "sts:AssumeRole" }]
@@ -23,10 +23,10 @@ resource "aws_iam_role" "replication" {
 }
 
 resource "aws_iam_role_policy" "replication" {
-  count  = var.environment == "prod" ? 1 : 0
-  role   = aws_iam_role.replication[0].id
+  count = var.environment == "prod" ? 1 : 0
+  role  = aws_iam_role.replication[0].id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["s3:GetReplicationConfiguration", "s3:ListBucket"], Resource = [for k in var.local_replicated_buckets : var.aws_s3_bucket_main[k].arn] },
       { Effect = "Allow", Action = ["s3:GetObjectVersionForReplication", "s3:GetObjectVersionAcl", "s3:GetObjectVersionTagging", "s3:GetObjectRetention", "s3:GetObjectLegalHold"], Resource = [for k in var.local_replicated_buckets : "${var.aws_s3_bucket_main[k].arn}/*"] },
@@ -38,8 +38,8 @@ resource "aws_iam_role_policy" "replication" {
 }
 
 resource "aws_iam_role" "malware" {
-  for_each           = var.local_malware_buckets
-  name               = "${var.local_name}-malware-${each.key}"
+  for_each = var.local_malware_buckets
+  name     = "${var.local_name}-malware-${each.key}"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "malware-protection-plan.guardduty.amazonaws.com" }, Action = "sts:AssumeRole" }]
@@ -49,8 +49,8 @@ resource "aws_iam_role" "malware" {
 resource "aws_iam_role_policy" "malware" {
   for_each = var.local_malware_buckets
   role     = aws_iam_role.malware[each.key].id
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["events:PutRule", "events:DeleteRule", "events:PutTargets", "events:RemoveTargets"], Resource = var.local_malware_rule_arn, Condition = { StringEquals = { "events:ManagedBy" = "malware-protection-plan.guardduty.amazonaws.com" } } },
       { Effect = "Allow", Action = ["events:DescribeRule", "events:ListTargetsByRule"], Resource = var.local_malware_rule_arn },
@@ -63,9 +63,9 @@ resource "aws_iam_role_policy" "malware" {
 }
 
 resource "aws_iam_role" "rds_monitor" {
-  name               = "${var.local_name}-rds-monitor"
+  name = "${var.local_name}-rds-monitor"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Service = "monitoring.rds.amazonaws.com" }
@@ -81,8 +81,8 @@ resource "aws_iam_role_policy_attachment" "rds_monitor" {
 }
 
 resource "aws_iam_role" "rotation" {
-  for_each           = var.db_rotation.targets
-  name               = "${var.local_name}-db-rotation-${each.key}"
+  for_each = var.db_rotation.targets
+  name     = "${var.local_name}-db-rotation-${each.key}"
   assume_role_policy = jsonencode({
     Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
@@ -91,8 +91,8 @@ resource "aws_iam_role" "rotation" {
 resource "aws_iam_role_policy" "rotation" {
   for_each = var.db_rotation.targets
   role     = aws_iam_role.rotation[each.key].id
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"], Resource = each.value.secret_arn },
       { Effect = "Allow", Action = "secretsmanager:GetRandomPassword", Resource = "*" },

@@ -1,10 +1,10 @@
 resource "aws_iam_role" "release" {
-  for_each           = var.enable_release_roles ? toset(["build", "deploy"]) : toset([])
-  name               = "${var.local_name}-github-${each.key}"
+  for_each = var.enable_release_roles ? toset(["build", "deploy"]) : toset([])
+  name     = "${var.local_name}-github-${each.key}"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
-      Effect    = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-${each.key}"
@@ -20,10 +20,10 @@ resource "aws_iam_role" "release" {
 }
 
 resource "aws_iam_role_policy" "build" {
-  count  = var.enable_release_roles ? 1 : 0
-  role   = aws_iam_role.release["build"].id
+  count = var.enable_release_roles ? 1 : 0
+  role  = aws_iam_role.release["build"].id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
       { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage", "ecr:DescribeImages", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"], Resource = [for s in ["www", "admin", "api", "batch", "migration", "work", "log-router"] : "arn:aws:ecr:ap-northeast-1:${var.local_account}:repository/ec-${s}"] }
@@ -32,10 +32,10 @@ resource "aws_iam_role_policy" "build" {
 }
 
 resource "aws_iam_role_policy" "deploy" {
-  count  = var.enable_release_roles ? 1 : 0
-  role   = aws_iam_role.release["deploy"].id
+  count = var.enable_release_roles ? 1 : 0
+  role  = aws_iam_role.release["deploy"].id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition", "ecs:ListTaskDefinitions"], Resource = "*" },
       { Effect = "Allow", Action = ["ecs:DescribeServices", "ecs:UpdateService"], Resource = "arn:aws:ecs:ap-northeast-1:${var.local_account}:service/${var.local_name}/*" },
@@ -47,12 +47,12 @@ resource "aws_iam_role_policy" "deploy" {
 }
 
 resource "aws_iam_role" "drift" {
-  count              = var.approved_drift_policy_arn == null ? 0 : 1
-  name               = "${var.local_name}-github-drift"
+  count = var.approved_drift_policy_arn == null ? 0 : 1
+  name  = "${var.local_name}-github-drift"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
-      Effect    = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-drift"
@@ -75,8 +75,8 @@ resource "aws_iam_role_policy_attachment" "drift" {
 # Defense in depth against inadvertent attachment of broad administrator policies.
 
 resource "aws_iam_role_policy" "drift_guard" {
-  count  = var.approved_drift_policy_arn == null ? 0 : 1
-  role   = aws_iam_role.drift[0].name
+  count = var.approved_drift_policy_arn == null ? 0 : 1
+  role  = aws_iam_role.drift[0].name
   policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Deny", Action = ["iam:PassRole", "sts:AssumeRole", "secretsmanager:GetSecretValue", "s3:PutObject", "s3:DeleteObject*", "lambda:InvokeFunction", "ecs:RunTask", "ecs:ExecuteCommand", "states:StartExecution", "ssm:StartSession"], Resource = "*" }]
@@ -87,10 +87,10 @@ resource "aws_iam_role" "app_release" {
   count                = var.approved_app_release_policy_arn == null ? 0 : 1
   name                 = "${var.local_name}-github-app-release"
   max_session_duration = 14400
-  assume_role_policy   = jsonencode({
-    Version   = "2012-10-17"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [{
-      Effect    = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-app-release"
@@ -112,10 +112,10 @@ resource "aws_iam_role_policy_attachment" "app_release" {
 }
 
 resource "aws_iam_role_policy" "app_release_guard" {
-  count  = var.approved_app_release_policy_arn == null ? 0 : 1
-  role   = aws_iam_role.app_release[0].id
+  count = var.approved_app_release_policy_arn == null ? 0 : 1
+  role  = aws_iam_role.app_release[0].id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Deny", Action = ["secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue", "iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:UpdateAssumeRolePolicy", "iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "ecs:ExecuteCommand", "ssm:StartSession", "states:StartExecution", "cloudtrail:StopLogging", "guardduty:DeleteDetector"], Resource = "*" }
     ]
@@ -126,10 +126,10 @@ resource "aws_iam_role" "infra_ci" {
   for_each             = var.approved_infra_ci_policy_arns
   name                 = "${var.local_name}-github-infra-${each.key}"
   max_session_duration = 14400
-  assume_role_policy   = jsonencode({
-    Version   = "2012-10-17"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [{
-      Effect    = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
+      Effect = "Allow", Principal = { Federated = var.oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         "token.actions.githubusercontent.com:sub" = "repo:nao-dev-999/nexaluvia:environment:${var.environment}-infra-${each.key}"
@@ -153,8 +153,8 @@ resource "aws_iam_role_policy_attachment" "infra_ci" {
 resource "aws_iam_role_policy" "infra_ci_guard" {
   for_each = var.approved_infra_ci_policy_arns
   role     = aws_iam_role.infra_ci[each.key].id
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = [{
       Effect = "Deny"
       Action = concat(["iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue"],

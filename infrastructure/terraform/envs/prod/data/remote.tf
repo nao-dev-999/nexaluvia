@@ -1,6 +1,6 @@
 data "terraform_remote_state" "base" {
   backend = "s3"
-  config  = {
+  config = {
     bucket  = var.state_bucket
     key     = "prod/base/terraform.tfstate"
     region  = "ap-northeast-1"

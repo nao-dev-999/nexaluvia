@@ -45,7 +45,7 @@ resource "aws_lambda_function" "job_watch" {
     variables = {
       TABLE     = var.aws_dynamodb_table_job_watch[0].name
       NAMESPACE = var.local_job_namespace
-      CONFIG    = jsonencode({ for k, v in var.aws_scheduler_schedule_job : k => {
+      CONFIG = jsonencode({ for k, v in var.aws_scheduler_schedule_job : k => {
         arn      = var.aws_sfn_state_machine_jobnet[k].arn
         name     = v.name
         group    = v.group_name

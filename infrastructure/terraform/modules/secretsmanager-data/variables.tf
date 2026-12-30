@@ -3,7 +3,7 @@ variable "aws_lambda_function_rotation" { type = any }
 variable "db_rotation" {
   type = object({
     layer_arn = optional(string)
-    targets   = optional(map(object({
+    targets = optional(map(object({
       secret_arn = string
       username   = string
       dbname     = string

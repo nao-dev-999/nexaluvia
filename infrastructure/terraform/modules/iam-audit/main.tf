@@ -1,5 +1,5 @@
 resource "aws_iam_role" "config" {
-  name               = "${var.local_name}-config"
+  name = "${var.local_name}-config"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "config.amazonaws.com" }, Action = "sts:AssumeRole", Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } } }]
@@ -12,9 +12,9 @@ resource "aws_iam_role_policy_attachment" "config" {
 }
 
 resource "aws_iam_role_policy" "delivery" {
-  role   = aws_iam_role.config.id
+  role = aws_iam_role.config.id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["s3:GetBucketAcl", "s3:ListBucket"], Resource = var.local_bucket_arn },
       { Effect = "Allow", Action = "s3:PutObject", Resource = "${var.local_bucket_arn}/AWSLogs/${var.account_id}/Config/*", Condition = { StringEquals = { "s3:x-amz-acl" = "bucket-owner-full-control" } } },

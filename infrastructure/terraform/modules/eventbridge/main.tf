@@ -1,10 +1,10 @@
 resource "aws_cloudwatch_event_rule" "guardduty" {
-  count         = var.local_guardduty_alert_enabled ? 1 : 0
-  name          = "${var.local_name}-guardduty-high"
+  count = var.local_guardduty_alert_enabled ? 1 : 0
+  name  = "${var.local_name}-guardduty-high"
   event_pattern = jsonencode({
-    source = ["aws.guardduty"]
+    source        = ["aws.guardduty"]
     "detail-type" = ["GuardDuty Finding"]
-    detail = { severity = [{ numeric = [">=", 7] }] }
+    detail        = { severity = [{ numeric = [">=", 7] }] }
   })
 }
 

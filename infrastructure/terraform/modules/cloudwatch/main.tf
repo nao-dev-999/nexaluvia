@@ -239,11 +239,11 @@ resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${var.environment}-${each.key}"
   dashboard_body = jsonencode({
     widgets = [for i, widget in each.value : {
-      type       = "metric"
-      x          = 12 * (i % 2)
-      y          = 6 * floor(i / 2)
-      width      = 12
-      height     = 6
+      type   = "metric"
+      x      = 12 * (i % 2)
+      y      = 6 * floor(i / 2)
+      width  = 12
+      height = 6
       properties = {
         title   = widget.title
         metrics = widget.metrics
@@ -353,10 +353,10 @@ resource "aws_cloudwatch_log_group" "guardduty" {
 }
 
 resource "aws_cloudwatch_log_resource_policy" "guardduty" {
-  count           = var.local_guardduty_alert_enabled ? 1 : 0
-  policy_name     = "${var.local_name}-guardduty-events"
+  count       = var.local_guardduty_alert_enabled ? 1 : 0
+  policy_name = "${var.local_name}-guardduty-events"
   policy_document = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Service = ["events.amazonaws.com", "delivery.logs.amazonaws.com"] }

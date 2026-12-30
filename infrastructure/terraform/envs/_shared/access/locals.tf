@@ -3,7 +3,7 @@ locals {
   account = var.account_id
   roles   = { view = "PT8H", ops = "PT8H", infra = "PT4H", db = "PT4H", audit = "PT8H" }
   sets    = var.identity_center_instance_arn == null ? {} : local.roles
-  view    = [
+  view = [
     { Effect = "Allow", Action = ["ecs:ListClusters", "ecs:ListServices", "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:ListTaskDefinitions", "elasticloadbalancing:Describe*", "rds:Describe*", "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics", "states:ListStateMachines", "states:ListExecutions"], Resource = "*" }
   ]
   ops = [

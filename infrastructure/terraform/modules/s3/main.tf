@@ -90,8 +90,8 @@ resource "aws_s3_bucket_policy" "replica" {
   provider = aws.osaka
   for_each = aws_s3_bucket.replica
   bucket   = each.value.id
-  policy   = jsonencode({
-    Version   = "2012-10-17"
+  policy = jsonencode({
+    Version = "2012-10-17"
     Statement = concat([
       { Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [each.value.arn, "${each.value.arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }
       ], [for x in [{
