@@ -2,13 +2,13 @@ variable "environment" { type = string }
 variable "account_id" { type = string }
 variable "bucket_prefix" { type = string }
 locals {
-  name = "ec-${var.environment}-audit"
-  trail_arn = "arn:aws:cloudtrail:ap-northeast-1:${var.account_id}:trail/${local.name}"
+  name       = "ec-${var.environment}-audit"
+  trail_arn  = "arn:aws:cloudtrail:ap-northeast-1:${var.account_id}:trail/${local.name}"
   bucket_arn = "arn:aws:s3:::${var.bucket_prefix}-${var.environment}-audit"
 }
 resource "aws_kms_key" "audit" {
-  description = local.name
-  enable_key_rotation = true
+  description             = local.name
+  enable_key_rotation     = true
   deletion_window_in_days = 30
   policy = jsonencode({
     Version = "2012-10-17"
@@ -25,10 +25,10 @@ resource "aws_s3_bucket" "audit" {
   lifecycle { prevent_destroy = true }
 }
 resource "aws_s3_bucket_public_access_block" "audit" {
-  bucket = aws_s3_bucket.audit.id
-  block_public_acls = true
-  block_public_policy = true
-  ignore_public_acls = true
+  bucket                  = aws_s3_bucket.audit.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
   restrict_public_buckets = true
 }
 resource "aws_s3_bucket_ownership_controls" "audit" {
@@ -43,7 +43,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "audit" {
   bucket = aws_s3_bucket.audit.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "aws:kms"
+      sse_algorithm     = "aws:kms"
       kms_master_key_id = aws_kms_key.audit.arn
     }
   }
@@ -61,34 +61,34 @@ resource "aws_s3_bucket_policy" "audit" {
   depends_on = [aws_s3_bucket_public_access_block.audit]
 }
 resource "aws_cloudtrail" "audit" {
-  name = local.name
-  s3_bucket_name = aws_s3_bucket.audit.id
-  kms_key_id = aws_kms_key.audit.arn
+  name                          = local.name
+  s3_bucket_name                = aws_s3_bucket.audit.id
+  kms_key_id                    = aws_kms_key.audit.arn
   include_global_service_events = true
-  is_multi_region_trail = true
-  enable_log_file_validation = true
-  enable_logging = true
-  depends_on = [aws_s3_bucket_policy.audit, aws_s3_bucket_server_side_encryption_configuration.audit, aws_s3_bucket_ownership_controls.audit]
+  is_multi_region_trail         = true
+  enable_log_file_validation    = true
+  enable_logging                = true
+  depends_on                    = [aws_s3_bucket_policy.audit, aws_s3_bucket_server_side_encryption_configuration.audit, aws_s3_bucket_ownership_controls.audit]
 }
 resource "aws_guardduty_detector" "main" {
-  enable = true
+  enable                       = true
   finding_publishing_frequency = "FIFTEEN_MINUTES"
 }
 resource "aws_guardduty_detector_feature" "main" {
-  for_each = toset(["S3_DATA_EVENTS", "RDS_LOGIN_EVENTS"])
+  for_each    = toset(["S3_DATA_EVENTS", "RDS_LOGIN_EVENTS"])
   detector_id = aws_guardduty_detector.main.id
-  name = each.key
-  status = "ENABLED"
+  name        = each.key
+  status      = "ENABLED"
 }
 resource "aws_iam_role" "config" {
   name = "${local.name}-config"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "config.amazonaws.com" }, Action = "sts:AssumeRole", Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } } }]
   })
 }
 resource "aws_iam_role_policy_attachment" "config" {
-  role = aws_iam_role.config.name
+  role       = aws_iam_role.config.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole"
 }
 resource "aws_iam_role_policy" "delivery" {
@@ -103,21 +103,21 @@ resource "aws_iam_role_policy" "delivery" {
   })
 }
 resource "aws_config_configuration_recorder" "main" {
-  name = local.name
+  name     = local.name
   role_arn = aws_iam_role.config.arn
   recording_group {
-    all_supported = true
+    all_supported                 = true
     include_global_resource_types = true
   }
 }
 resource "aws_config_delivery_channel" "main" {
-  name = local.name
+  name           = local.name
   s3_bucket_name = aws_s3_bucket.audit.id
   s3_kms_key_arn = aws_kms_key.audit.arn
-  depends_on = [aws_config_configuration_recorder.main, aws_iam_role_policy.delivery, aws_s3_bucket_policy.audit]
+  depends_on     = [aws_config_configuration_recorder.main, aws_iam_role_policy.delivery, aws_s3_bucket_policy.audit]
 }
 resource "aws_config_configuration_recorder_status" "main" {
-  name = aws_config_configuration_recorder.main.name
+  name       = aws_config_configuration_recorder.main.name
   is_enabled = true
   depends_on = [aws_config_delivery_channel.main, aws_iam_role_policy_attachment.config]
 }

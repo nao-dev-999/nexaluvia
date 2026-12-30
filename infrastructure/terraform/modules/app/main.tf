@@ -183,7 +183,7 @@ resource "aws_ecs_task_definition" "main" {
       NEXALUVIA_REDIS_HOST      = var.endpoints.cache
       NEXALUVIA_OPENSEARCH_HOST = var.endpoints.search
     } : { name = k, value = v }]
-    secrets = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
+    secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
     logConfiguration = local.app_log_configuration[each.key]
   }], try(local.router_definitions[each.key], [])))
 }

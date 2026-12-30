@@ -114,51 +114,51 @@ resource "aws_sns_topic_policy" "alert" {
 output "alert_topic_arn" { value = aws_sns_topic.alert.arn }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_memory" {
-  for_each = local.services
-  alarm_name = "${local.name}-${each.key}-memory"
-  namespace = "AWS/ECS"
-  metric_name = "MemoryUtilization"
-  statistic = "Average"
-  period = 60
-  evaluation_periods = 10
-  threshold = 80
+  for_each            = local.services
+  alarm_name          = "${local.name}-${each.key}-memory"
+  namespace           = "AWS/ECS"
+  metric_name         = "MemoryUtilization"
+  statistic           = "Average"
+  period              = 60
+  evaluation_periods  = 10
+  threshold           = 80
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  treat_missing_data = "notBreaching"
-  dimensions = { ClusterName = aws_ecs_cluster.main.name, ServiceName = each.key }
-  alarm_actions = [aws_sns_topic.alert.arn]
-  ok_actions = [aws_sns_topic.alert.arn]
+  treat_missing_data  = "notBreaching"
+  dimensions          = { ClusterName = aws_ecs_cluster.main.name, ServiceName = each.key }
+  alarm_actions       = [aws_sns_topic.alert.arn]
+  ok_actions          = [aws_sns_topic.alert.arn]
 }
 resource "aws_cloudwatch_metric_alarm" "elb_errors" {
-  alarm_name = "${local.name}-elb-5xx"
-  namespace = "AWS/ApplicationELB"
-  metric_name = "HTTPCode_ELB_5XX_Count"
-  statistic = "Sum"
-  period = 60
-  evaluation_periods = 1
-  threshold = 1
+  alarm_name          = "${local.name}-elb-5xx"
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HTTPCode_ELB_5XX_Count"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 1
+  threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  treat_missing_data = "notBreaching"
-  dimensions = { LoadBalancer = aws_lb.main.arn_suffix }
-  alarm_actions = [aws_sns_topic.alert.arn]
-  ok_actions = [aws_sns_topic.alert.arn]
+  treat_missing_data  = "notBreaching"
+  dimensions          = { LoadBalancer = aws_lb.main.arn_suffix }
+  alarm_actions       = [aws_sns_topic.alert.arn]
+  ok_actions          = [aws_sns_topic.alert.arn]
 }
 
 variable "vpn_id" {
-  type = string
+  type    = string
   default = null
 }
 resource "aws_cloudwatch_metric_alarm" "vpn" {
-  count = var.vpn_id == null ? 0 : 1
-  alarm_name = "${local.name}-vpn-down"
-  namespace = "AWS/VPN"
-  metric_name = "TunnelState"
-  statistic = "Maximum"
-  period = 60
-  evaluation_periods = 3
-  threshold = 1
+  count               = var.vpn_id == null ? 0 : 1
+  alarm_name          = "${local.name}-vpn-down"
+  namespace           = "AWS/VPN"
+  metric_name         = "TunnelState"
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 3
+  threshold           = 1
   comparison_operator = "LessThanThreshold"
-  treat_missing_data = "missing"
-  dimensions = { VpnId = var.vpn_id }
-  alarm_actions = [aws_sns_topic.alert.arn]
-  ok_actions = [aws_sns_topic.alert.arn]
+  treat_missing_data  = "missing"
+  dimensions          = { VpnId = var.vpn_id }
+  alarm_actions       = [aws_sns_topic.alert.arn]
+  ok_actions          = [aws_sns_topic.alert.arn]
 }

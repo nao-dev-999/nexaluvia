@@ -3,7 +3,7 @@ variable "aurora_engine_version" { type = string }
 variable "final_snapshot_identifier" { type = string }
 variable "cache_user_group_id" { type = string }
 module "data" {
-  enable_malware_scan = var.enable_malware_scan
+  enable_malware_scan       = var.enable_malware_scan
   alert_topic_arn           = var.alert_topic_arn
   providers                 = { aws = aws, aws.osaka = aws.osaka }
   replica_key_arn           = try(data.terraform_remote_state.base.outputs.replica_keys.data, null)
@@ -34,6 +34,6 @@ variable "alert_topic_arn" {
 }
 
 variable "enable_malware_scan" {
-  type = bool
+  type    = bool
   default = false
 }

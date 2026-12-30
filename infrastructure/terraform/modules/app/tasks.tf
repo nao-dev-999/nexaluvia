@@ -35,7 +35,7 @@ resource "aws_ecs_task_definition" "job" {
       { name = "NEXALUVIA_OPENSEARCH_HOST", value = var.endpoints.search },
       { name = "TZ", value = "UTC" }
     ]
-    secrets = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
+    secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
     logConfiguration = local.app_log_configuration[each.key]
   }], try(local.router_definitions[each.key], [])))
   lifecycle {

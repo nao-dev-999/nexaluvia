@@ -11,7 +11,7 @@ variable "test_job_cron" {
   }
 }
 locals {
-  job_cron = jsondecode(file("${path.module}/jobs/schedules.json"))
+  job_cron      = jsondecode(file("${path.module}/jobs/schedules.json"))
   job_workflows = contains(keys(local.jobs), "batch") ? toset(concat(keys(local.job_cron), ["90"])) : toset([])
   job_schedules = var.environment == "dev" || !contains(keys(local.jobs), "batch") ? {} : (
     var.environment == "test" ? var.test_job_cron : local.job_cron
@@ -28,7 +28,7 @@ resource "aws_iam_role" "workflow" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow", Principal = { Service = "states.amazonaws.com" }, Action = "sts:AssumeRole"
+      Effect    = "Allow", Principal = { Service = "states.amazonaws.com" }, Action = "sts:AssumeRole"
       Condition = { StringEquals = { "aws:SourceAccount" = var.account_id }, ArnLike = { "aws:SourceArn" = "arn:aws:states:ap-northeast-1:${var.account_id}:stateMachine:${var.environment}-jn-*" } }
     }]
   })
@@ -55,11 +55,11 @@ resource "aws_sfn_state_machine" "jobnet" {
   role_arn = aws_iam_role.workflow[0].arn
   type     = "STANDARD"
   definition = templatefile("${path.module}/jobs/jn-${each.key}.json.tftpl", {
-    cluster_arn = aws_ecs_cluster.main.arn
-    batch_task  = aws_ecs_task_definition.job["batch"].arn
+    cluster_arn  = aws_ecs_cluster.main.arn
+    batch_task   = aws_ecs_task_definition.job["batch"].arn
     subnets_json = jsonencode(var.network.subnets.app)
-    batch_sg    = var.network.sg_ids.batch
-    alert_topic = aws_sns_topic.alert.arn
+    batch_sg     = var.network.sg_ids.batch
+    alert_topic  = aws_sns_topic.alert.arn
   })
   logging_configuration {
     log_destination        = "${aws_cloudwatch_log_group.workflow[each.key].arn}:*"
@@ -84,7 +84,7 @@ resource "aws_iam_role" "job_scheduler" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow", Principal = { Service = "scheduler.amazonaws.com" }, Action = "sts:AssumeRole"
+      Effect    = "Allow", Principal = { Service = "scheduler.amazonaws.com" }, Action = "sts:AssumeRole"
       Condition = { StringEquals = { "aws:SourceAccount" = var.account_id }, ArnEquals = { "aws:SourceArn" = aws_scheduler_schedule_group.job[0].arn } }
     }]
   })
