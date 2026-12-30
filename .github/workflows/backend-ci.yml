@@ -53,3 +53,20 @@ jobs:
           trap 'docker compose -f ../docker/compose-db.yml down -v' EXIT
           docker compose -f ../docker/compose-db.yml up -d --wait
           ./gradlew --no-daemon :core:dbTest
+      - name: Verify OpenSearch Japanese analysis and alias switching
+        shell: bash
+        env:
+          NEXALUVIA_TEST_OPENSEARCH: 'true'
+        run: |
+          trap 'docker rm -f nexaluvia-ci-search >/dev/null 2>&1 || true' EXIT
+          docker build -t nexaluvia-ci-search ../docker/opensearch
+          docker run -d --name nexaluvia-ci-search -p 127.0.0.1:9200:9200 \
+            -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true \
+            -e DISABLE_INSTALL_DEMO_CONFIG=true -e OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" \
+            nexaluvia-ci-search
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow >/dev/null
+          ./gradlew --no-daemon :core:test --tests '*OpenSearchIntegrationTest' --rerun-tasks
