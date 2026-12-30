@@ -95,7 +95,9 @@ resource "aws_s3_bucket_replication_configuration" "state" {
       # Copy state and its lock-file prefix; replica is never an active backend.
       filter { prefix = "prod/${rule.key}/terraform.tfstate" }
       delete_marker_replication { status = "Enabled" }
-      source_selection_criteria { sse_kms_encrypted_objects { status = "Enabled" } }
+      source_selection_criteria {
+        sse_kms_encrypted_objects { status = "Enabled" }
+      }
       destination {
         bucket = aws_s3_bucket.state_replica[0].arn
         encryption_configuration { replica_kms_key_id = module.keys.replica_keys.data }
