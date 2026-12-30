@@ -22,8 +22,8 @@ resource "aws_cloudwatch_metric_alarm" "deploy_5xx" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   metric_query {
-    id = "rate"
-    expression = "IF((${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "RequestCount"])})>0,100*(${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "HTTPCode_Target_5XX_Count"])})/(${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "RequestCount"])}),0)"
+    id          = "rate"
+    expression  = "IF((${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "RequestCount"])})>0,100*(${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "HTTPCode_Target_5XX_Count"])})/(${join("+", [for m in local.deploy_responses[each.key] : "FILL(${m.id},0)" if m.code == "RequestCount"])}),0)"
     return_data = true
   }
   dynamic "metric_query" {

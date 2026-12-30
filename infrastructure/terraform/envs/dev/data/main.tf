@@ -3,8 +3,8 @@ variable "aurora_engine_version" { type = string }
 variable "final_snapshot_identifier" { type = string }
 variable "cache_user_group_id" { type = string }
 module "data" {
-  archive_order_months = var.archive_order_months
-  db_rotation = var.db_rotation
+  archive_order_months      = var.archive_order_months
+  db_rotation               = var.db_rotation
   enable_malware_scan       = var.enable_malware_scan
   alert_topic_arn           = var.alert_topic_arn
   providers                 = { aws = aws, aws.osaka = aws.osaka }

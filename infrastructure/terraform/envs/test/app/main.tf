@@ -12,15 +12,15 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
-  enable_security_events = var.enable_security_events
-  synthetics = var.synthetics
-  enable_business_metrics = var.enable_business_metrics
-  login_failure_threshold = var.login_failure_threshold
-  browser_error_threshold = var.browser_error_threshold
-  data_key_arn = data.terraform_remote_state.base.outputs.keys.data
-  enable_accounting_approval = var.enable_accounting_approval
-  enable_job_watch = var.enable_job_watch
-  test_job_deadlines = var.test_job_deadlines
+  enable_security_events      = var.enable_security_events
+  synthetics                  = var.synthetics
+  enable_business_metrics     = var.enable_business_metrics
+  login_failure_threshold     = var.login_failure_threshold
+  browser_error_threshold     = var.browser_error_threshold
+  data_key_arn                = data.terraform_remote_state.base.outputs.keys.data
+  enable_accounting_approval  = var.enable_accounting_approval
+  enable_job_watch            = var.enable_job_watch
+  test_job_deadlines          = var.test_job_deadlines
   enable_edge_s3_logs         = var.enable_edge_s3_logs
   enable_guardduty_alerts     = var.enable_guardduty_alerts
   vpn_id                      = try(data.terraform_remote_state.base.outputs.vpn_id, null)

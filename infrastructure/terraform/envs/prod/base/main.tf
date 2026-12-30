@@ -43,7 +43,7 @@ output "network" {
     vpc_id      = module.network.vpc_id
     subnets     = module.network.subnets
     entry_cidrs = module.network.entry_cidrs
-    app_cidrs = module.network.app_cidrs
+    app_cidrs   = module.network.app_cidrs
     sg_ids      = module.network.sg_ids
   }
 }
@@ -156,12 +156,12 @@ output "vpn_tunnel_ips" { value = module.network.vpn_tunnel_ips }
 variable "operator_access" {
   type = object({
     identity_center_instance_arn = optional(string)
-    identity_center_region = optional(string, "ap-northeast-1")
+    identity_center_region       = optional(string, "ap-northeast-1")
     identity_center_groups       = optional(map(string), {})
-    approved_infra_policy_arn     = optional(string)
-    oidc_provider_arn             = optional(string)
-    enable_release_roles          = optional(bool, false)
-    db_operator_secret_arns       = optional(set(string), [])
+    approved_infra_policy_arn    = optional(string)
+    oidc_provider_arn            = optional(string)
+    enable_release_roles         = optional(bool, false)
+    db_operator_secret_arns      = optional(set(string), [])
   })
   default = {}
 }
@@ -170,7 +170,7 @@ module "access" {
   environment                  = local.environment
   account_id                   = var.account_id
   identity_center_instance_arn = var.operator_access.identity_center_instance_arn
-  identity_center_region = var.operator_access.identity_center_region
+  identity_center_region       = var.operator_access.identity_center_region
   identity_center_groups       = var.operator_access.identity_center_groups
   approved_infra_policy_arn    = var.operator_access.approved_infra_policy_arn
   oidc_provider_arn            = var.operator_access.oidc_provider_arn

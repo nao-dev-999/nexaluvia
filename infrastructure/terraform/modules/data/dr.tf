@@ -170,7 +170,7 @@ resource "aws_s3_bucket_policy" "replica" {
     Statement = concat([
       { Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [each.value.arn, "${each.value.arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }
       ], [for x in [{
-        Effect = "Deny", Principal = "*", Action = ["s3:GetObject", "s3:GetObjectVersion"],
+        Effect   = "Deny", Principal = "*", Action = ["s3:GetObject", "s3:GetObjectVersion"],
         Resource = "${each.value.arn}/*", Condition = { StringEquals = { "s3:ExistingObjectTag/GuardDutyMalwareScanStatus" = "THREATS_FOUND" } }
     }] : x if contains(["images", "files"], each.key)])
   })
@@ -181,7 +181,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "replica" {
   for_each = aws_s3_bucket.replica
   bucket   = each.value.id
   rule {
-    id = "abort-multipart"
+    id     = "abort-multipart"
     status = "Enabled"
     filter {}
     abort_incomplete_multipart_upload { days_after_initiation = 7 }
@@ -189,7 +189,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "replica" {
   dynamic "rule" {
     for_each = each.key == "oplogs" ? [] : [1]
     content {
-      id = "noncurrent-versions"
+      id     = "noncurrent-versions"
       status = "Enabled"
       filter {}
       noncurrent_version_expiration { noncurrent_days = 90 }
@@ -198,7 +198,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "replica" {
   dynamic "rule" {
     for_each = try(local.retention_rules[each.key], {})
     content {
-      id = rule.key
+      id     = rule.key
       status = "Enabled"
       filter { prefix = rule.value.prefix }
       dynamic "expiration" {
@@ -217,7 +217,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "replica" {
   dynamic "rule" {
     for_each = each.key == "archive" ? local.archive_order_expirations : {}
     content {
-      id = "orders-${rule.key}"
+      id     = "orders-${rule.key}"
       status = "Enabled"
       filter { prefix = "orders/${replace(rule.key, "-", "/")}/" }
       expiration { date = rule.value }

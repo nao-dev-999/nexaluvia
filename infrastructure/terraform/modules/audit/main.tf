@@ -136,7 +136,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "audit" {
 }
 resource "aws_config_config_rule" "baseline" {
   for_each = toset(["S3_BUCKET_PUBLIC_READ_PROHIBITED", "S3_BUCKET_PUBLIC_WRITE_PROHIBITED", "S3_BUCKET_SERVER_SIDE_ENCRYPTION_ENABLED", "RESTRICTED_INCOMING_TRAFFIC", "RDS_STORAGE_ENCRYPTED"])
-  name = "${local.name}-${lower(replace(each.key, "_", "-"))}"
+  name     = "${local.name}-${lower(replace(each.key, "_", "-"))}"
   source {
     owner             = "AWS"
     source_identifier = each.key

@@ -1,6 +1,6 @@
 locals {
   availability_groups = var.environment == "dev" ? {} : { for k, g in aws_lb_target_group.main : k => g.arn_suffix }
-  active_services = var.environment == "dev" ? {} : local.services
+  active_services     = var.environment == "dev" ? {} : local.services
 }
 resource "aws_cloudwatch_metric_alarm" "target_unhealthy" {
   for_each            = local.availability_groups
@@ -75,9 +75,9 @@ resource "aws_cloudwatch_metric_alarm" "acm" {
   alarm_actions       = [aws_sns_topic.alert.arn]
 }
 resource "aws_sns_topic" "edge_alert" {
-  provider = aws.global
-  count    = var.environment == "dev" ? 0 : 1
-  name     = "${local.name}-edge-alert"
+  provider          = aws.global
+  count             = var.environment == "dev" ? 0 : 1
+  name              = "${local.name}-edge-alert"
   kms_master_key_id = aws_kms_key.edge_alert[0].arn
 }
 resource "aws_sns_topic_subscription" "edge_alert" {
@@ -104,10 +104,10 @@ resource "aws_cloudwatch_metric_alarm" "edge_acm" {
 }
 
 resource "aws_kms_key" "edge_alert" {
-  provider = aws.global
-  count = var.environment == "dev" ? 0 : 1
-  description = "${local.name} edge alert encryption"
-  enable_key_rotation = true
+  provider                = aws.global
+  count                   = var.environment == "dev" ? 0 : 1
+  description             = "${local.name} edge alert encryption"
+  enable_key_rotation     = true
   deletion_window_in_days = 30
   policy = jsonencode({
     Version = "2012-10-17"
@@ -119,8 +119,8 @@ resource "aws_kms_key" "edge_alert" {
 }
 resource "aws_sns_topic_policy" "edge_alert" {
   provider = aws.global
-  count = var.environment == "dev" ? 0 : 1
-  arn = aws_sns_topic.edge_alert[0].arn
+  count    = var.environment == "dev" ? 0 : 1
+  arn      = aws_sns_topic.edge_alert[0].arn
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

@@ -5,7 +5,7 @@ variable "identity_center_instance_arn" {
   default = null
 }
 variable "identity_center_region" {
-  type = string
+  type    = string
   default = "ap-northeast-1"
 }
 variable "identity_center_groups" {
@@ -29,10 +29,10 @@ variable "db_operator_secret_arns" {
   default = []
 }
 locals {
-  name = "ec-${var.environment}"
+  name    = "ec-${var.environment}"
   account = var.account_id
-  roles = { view = "PT8H", ops = "PT8H", infra = "PT4H", db = "PT4H", audit = "PT8H" }
-  sets = var.identity_center_instance_arn == null ? {} : local.roles
+  roles   = { view = "PT8H", ops = "PT8H", infra = "PT4H", db = "PT4H", audit = "PT8H" }
+  sets    = var.identity_center_instance_arn == null ? {} : local.roles
   view = [
     { Effect = "Allow", Action = ["ecs:ListClusters", "ecs:ListServices", "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:ListTaskDefinitions", "elasticloadbalancing:Describe*", "rds:Describe*", "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics", "states:ListStateMachines", "states:ListExecutions"], Resource = "*" }
   ]
@@ -55,14 +55,14 @@ locals {
   statements = { view = local.view, ops = concat(local.view, local.ops), infra = concat(local.view, [{ Effect = "Deny", Action = ["iam:CreateUser", "iam:DeleteUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors", "config:StopConfigurationRecorder", "guardduty:DeleteDetector", "guardduty:UpdateDetector"], Resource = "*" }]), db = concat(local.view, [local.db[0]], length(var.db_operator_secret_arns) > 0 ? [local.db[1]] : []), audit = concat(local.view, local.audit) }
 }
 resource "aws_ssoadmin_permission_set" "main" {
-  region = var.identity_center_region
+  region           = var.identity_center_region
   for_each         = local.sets
   name             = "${local.name}-${each.key}"
   instance_arn     = var.identity_center_instance_arn
   session_duration = each.value
 }
 resource "aws_ssoadmin_permission_set_inline_policy" "main" {
-  region = var.identity_center_region
+  region             = var.identity_center_region
   for_each           = aws_ssoadmin_permission_set.main
   instance_arn       = var.identity_center_instance_arn
   permission_set_arn = each.value.arn
@@ -70,7 +70,7 @@ resource "aws_ssoadmin_permission_set_inline_policy" "main" {
 }
 # Infra policy is separately reviewed; never grant AdministratorAccess by default.
 resource "aws_ssoadmin_customer_managed_policy_attachment" "infra" {
-  region = var.identity_center_region
+  region             = var.identity_center_region
   count              = var.identity_center_instance_arn != null && var.approved_infra_policy_arn != null ? 1 : 0
   instance_arn       = var.identity_center_instance_arn
   permission_set_arn = aws_ssoadmin_permission_set.main["infra"].arn
@@ -80,7 +80,7 @@ resource "aws_ssoadmin_customer_managed_policy_attachment" "infra" {
   }
 }
 resource "aws_ssoadmin_account_assignment" "main" {
-  region = var.identity_center_region
+  region             = var.identity_center_region
   for_each           = var.identity_center_instance_arn == null ? {} : var.identity_center_groups
   instance_arn       = var.identity_center_instance_arn
   permission_set_arn = aws_ssoadmin_permission_set.main[each.key].arn

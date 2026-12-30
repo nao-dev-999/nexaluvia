@@ -29,9 +29,9 @@ locals {
     LoginFailureCount             = { service = "api", type = "app", threshold = coalesce(var.login_failure_threshold, 0), stat = "Sum", period = 300, missing = "notBreaching", value = "1" }
     }, var.environment != "stg" ? {
     OrderCount = { service = "api", type = "app", threshold = 0, stat = "Sum", period = 1800, missing = "breaching", value = "1" }
-    } : {})
+  } : {})
   business_filters = { for k, v in local.business_metrics : k => v if local.business_enabled && contains(keys(aws_cloudwatch_log_group.classified), "${v.service}/${v.type}") }
-  app_errors = local.business_enabled ? { for k, v in aws_cloudwatch_log_group.classified : split("/", k)[0] => v if endswith(k, "/app") && contains(["www", "admin", "api", "batch"], split("/", k)[0]) } : {}
+  app_errors       = local.business_enabled ? { for k, v in aws_cloudwatch_log_group.classified : split("/", k)[0] => v if endswith(k, "/app") && contains(["www", "admin", "api", "batch"], split("/", k)[0]) } : {}
 }
 # Contract: logger emits JSON {"logType":"app|external|db", "metric":"...", "value":number}.
 # Disabled until application producers and synthetic test events match the contract.
@@ -69,7 +69,7 @@ resource "aws_cloudwatch_metric_alarm" "authorization_failure" {
   alarm_actions       = [aws_sns_topic.alert.arn]
   lifecycle {
     precondition {
-      condition = local.firelens_enabled
+      condition     = local.firelens_enabled
       error_message = "Business metrics require the classified log-router image."
     }
   }
@@ -141,26 +141,26 @@ resource "aws_cloudwatch_metric_alarm" "application_error" {
 }
 
 resource "aws_cloudwatch_log_metric_filter" "browser_error" {
-  for_each = { for k, v in local.app_errors : k => v if contains(["www", "admin"], k) }
-  name = "${local.name}-${each.key}-browser-error"
+  for_each       = { for k, v in local.app_errors : k => v if contains(["www", "admin"], k) }
+  name           = "${local.name}-${each.key}-browser-error"
   log_group_name = each.value.name
-  pattern = "{ $.metric = \"BrowserErrorCount\" }"
+  pattern        = "{ $.metric = \"BrowserErrorCount\" }"
   metric_transformation {
-    name = "BrowserErrorCount-${each.key}"
+    name      = "BrowserErrorCount-${each.key}"
     namespace = local.job_namespace
-    value = "1"
+    value     = "1"
   }
 }
 resource "aws_cloudwatch_metric_alarm" "browser_error" {
-  for_each = var.browser_error_threshold == null ? {} : aws_cloudwatch_log_metric_filter.browser_error
-  alarm_name = "${local.name}-${each.key}-browser-error"
-  namespace = local.job_namespace
-  metric_name = "BrowserErrorCount-${each.key}"
-  statistic = "Sum"
-  period = 300
-  evaluation_periods = 1
-  threshold = var.browser_error_threshold
+  for_each            = var.browser_error_threshold == null ? {} : aws_cloudwatch_log_metric_filter.browser_error
+  alarm_name          = "${local.name}-${each.key}-browser-error"
+  namespace           = local.job_namespace
+  metric_name         = "BrowserErrorCount-${each.key}"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = var.browser_error_threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  treat_missing_data = "notBreaching"
-  alarm_actions = [aws_sns_topic.alert.arn]
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alert.arn]
 }

@@ -31,7 +31,7 @@ resource "aws_cloudwatch_log_group" "approval" {
   count             = local.approval_enabled ? 1 : 0
   name              = "/aws/lambda/${local.approval_name}"
   retention_in_days = 14
-  kms_key_id = var.data_key_arn
+  kms_key_id        = var.data_key_arn
 }
 resource "aws_iam_role" "approval" {
   count = local.approval_enabled ? 1 : 0
@@ -109,13 +109,13 @@ resource "aws_iam_role_policy" "workflow_approval" {
   count = local.approval_enabled ? 1 : 0
   role  = aws_iam_role.workflow[0].id
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.approval[0].arn }]
   })
 }
 output "accounting_approval" {
   value = local.approval_enabled ? {
-    endpoint = aws_apigatewayv2_api.approval[0].api_endpoint
+    endpoint    = aws_apigatewayv2_api.approval[0].api_endpoint
     confirm_arn = "${aws_apigatewayv2_api.approval[0].execution_arn}/$default/POST/approvals/*/confirm"
     approve_arn = "${aws_apigatewayv2_api.approval[0].execution_arn}/$default/POST/approvals/*/approve"
   } : null

@@ -18,8 +18,8 @@ variable "synthetics" {
 }
 locals {
   canaries = var.synthetics.enabled && contains(["test", "prod"], var.environment) ? {
-    top = { url = "https://${var.hosts["www"]}/", text = var.synthetics.top_text, private = false, minutes = 1 }
-    product = { url = "https://${var.hosts["www"]}${var.synthetics.product_path}", text = var.synthetics.product_text, private = false, minutes = 1 }
+    top         = { url = "https://${var.hosts["www"]}/", text = var.synthetics.top_text, private = false, minutes = 1 }
+    product     = { url = "https://${var.hosts["www"]}${var.synthetics.product_path}", text = var.synthetics.product_text, private = false, minutes = 1 }
     admin-login = { url = "https://${var.hosts["admin"]}/login", text = var.synthetics.admin_text, private = true, minutes = 5 }
   } : {}
 }
@@ -73,14 +73,14 @@ resource "aws_iam_role_policy" "synthetics" {
   })
 }
 resource "aws_synthetics_canary" "main" {
-  for_each             = local.canaries
-  name                 = "${var.environment}-${each.key}"
-  artifact_s3_location = "s3://${var.bucket_names["logs"]}/synthetics/${each.key}/"
-  execution_role_arn   = aws_iam_role.synthetics[each.key].arn
-  handler              = "check.handler"
-  runtime_version      = var.synthetics.runtime
-  zip_file             = data.archive_file.synthetics[each.key].output_path
-  start_canary         = true
+  for_each                 = local.canaries
+  name                     = "${var.environment}-${each.key}"
+  artifact_s3_location     = "s3://${var.bucket_names["logs"]}/synthetics/${each.key}/"
+  execution_role_arn       = aws_iam_role.synthetics[each.key].arn
+  handler                  = "check.handler"
+  runtime_version          = var.synthetics.runtime
+  zip_file                 = data.archive_file.synthetics[each.key].output_path
+  start_canary             = true
   success_retention_period = 31
   failure_retention_period = 31
   schedule { expression = "rate(${each.value.minutes} ${each.value.minutes == 1 ? "minute" : "minutes"})" }
@@ -91,7 +91,7 @@ resource "aws_synthetics_canary" "main" {
   dynamic "vpc_config" {
     for_each = each.value.private ? [1] : []
     content {
-      subnet_ids        = var.network.subnets.app
+      subnet_ids         = var.network.subnets.app
       security_group_ids = [var.network.sg_ids.synthetics]
     }
   }

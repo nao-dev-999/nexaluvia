@@ -14,7 +14,7 @@ variable "dns_resolver" {
 }
 locals {
   resolver_directions = toset(concat(var.dns_resolver.inbound_enabled ? ["INBOUND"] : [], length(var.dns_resolver.forward_domains) > 0 ? ["OUTBOUND"] : []))
-  resolver_ports = toset(["tcp", "udp"])
+  resolver_ports      = toset(["tcp", "udp"])
 }
 resource "aws_security_group" "resolver" {
   for_each    = local.resolver_directions
@@ -23,7 +23,7 @@ resource "aws_security_group" "resolver" {
   vpc_id      = aws_vpc.main.id
 }
 resource "aws_vpc_security_group_ingress_rule" "dns" {
-  for_each = { for p in setproduct(var.vpn.office_cidrs, local.resolver_ports) : "${p[0]}-${p[1]}" => p if var.dns_resolver.inbound_enabled }
+  for_each          = { for p in setproduct(var.vpn.office_cidrs, local.resolver_ports) : "${p[0]}-${p[1]}" => p if var.dns_resolver.inbound_enabled }
   security_group_id = aws_security_group.resolver["INBOUND"].id
   cidr_ipv4         = each.value[0]
   ip_protocol       = each.value[1]
@@ -31,7 +31,7 @@ resource "aws_vpc_security_group_ingress_rule" "dns" {
   to_port           = 53
 }
 resource "aws_vpc_security_group_egress_rule" "dns" {
-  for_each = { for p in setproduct(var.dns_resolver.office_dns_ips, local.resolver_ports) : "${p[0]}-${p[1]}" => p if contains(local.resolver_directions, "OUTBOUND") }
+  for_each          = { for p in setproduct(var.dns_resolver.office_dns_ips, local.resolver_ports) : "${p[0]}-${p[1]}" => p if contains(local.resolver_directions, "OUTBOUND") }
   security_group_id = aws_security_group.resolver["OUTBOUND"].id
   cidr_ipv4         = "${each.value[0]}/32"
   ip_protocol       = each.value[1]

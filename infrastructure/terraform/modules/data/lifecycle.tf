@@ -119,10 +119,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "main" {
 }
 
 variable "archive_order_months" {
-  type = set(string)
+  type    = set(string)
   default = []
   validation {
-    condition = alltrue([for m in var.archive_order_months : can(regex("^[0-9]{4}-(0[1-9]|1[0-2])$", m))]) && length(var.archive_order_months) <= 900
+    condition     = alltrue([for m in var.archive_order_months : can(regex("^[0-9]{4}-(0[1-9]|1[0-2])$", m))]) && length(var.archive_order_months) <= 900
     error_message = "Specify actual imported order months as YYYY-MM (up to 900)."
   }
 }

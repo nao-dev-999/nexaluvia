@@ -12,10 +12,10 @@ locals {
     { for i, v in aws_rds_cluster_instance.main : "db-${i}-cpu-warn" => { namespace = "AWS/RDS", metric = "CPUUtilization", threshold = 70, comparison = "GreaterThanOrEqualToThreshold", periods = 5, statistic = "Average", dimensions = { DBInstanceIdentifier = v.identifier } } },
     { for i, v in aws_rds_cluster_instance.main : "db-${i}-memory-warn" => { namespace = "AWS/RDS", metric = "FreeableMemory", threshold = 2147483648, comparison = "LessThanThreshold", periods = 5, statistic = "Minimum", dimensions = { DBInstanceIdentifier = v.identifier } } },
     {
-      search_yellow = { namespace = "AWS/ES", metric = "ClusterStatus.yellow", threshold = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1, statistic = "Maximum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
+      search_yellow           = { namespace = "AWS/ES", metric = "ClusterStatus.yellow", threshold = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1, statistic = "Maximum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
       search_storage_critical = { namespace = "AWS/ES", metric = "FreeStorageSpace", threshold = 2048, comparison = "LessThanThreshold", periods = 5, statistic = "Minimum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
-      search_storage = { namespace = "AWS/ES", metric = "FreeStorageSpace", threshold = 5120, comparison = "LessThanOrEqualToThreshold", periods = 5, statistic = "Minimum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
-      search         = { namespace = "AWS/ES", metric = "ClusterStatus.red", threshold = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1, statistic = "Maximum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
+      search_storage          = { namespace = "AWS/ES", metric = "FreeStorageSpace", threshold = 5120, comparison = "LessThanOrEqualToThreshold", periods = 5, statistic = "Minimum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
+      search                  = { namespace = "AWS/ES", metric = "ClusterStatus.red", threshold = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1, statistic = "Maximum", dimensions = { DomainName = aws_opensearch_domain.main.domain_name, ClientId = var.account_id } }
     }
   )
 }

@@ -26,7 +26,7 @@ resource "aws_cloudwatch_log_group" "rotation" {
   for_each          = var.db_rotation.targets
   name              = "/aws/lambda/${local.name}-db-rotation-${each.key}"
   retention_in_days = 14
-  kms_key_id = var.key_arn
+  kms_key_id        = var.key_arn
 }
 resource "aws_iam_role" "rotation" {
   for_each = var.db_rotation.targets
@@ -82,11 +82,11 @@ resource "aws_lambda_function" "rotation" {
   depends_on = [aws_iam_role_policy.rotation]
 }
 resource "aws_lambda_permission" "rotation" {
-  for_each      = var.db_rotation.targets
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.rotation[each.key].function_name
-  principal     = "secretsmanager.amazonaws.com"
-  source_arn    = each.value.secret_arn
+  for_each       = var.db_rotation.targets
+  action         = "lambda:InvokeFunction"
+  function_name  = aws_lambda_function.rotation[each.key].function_name
+  principal      = "secretsmanager.amazonaws.com"
+  source_arn     = each.value.secret_arn
   source_account = var.account_id
 }
 resource "aws_secretsmanager_secret_rotation" "rotation" {

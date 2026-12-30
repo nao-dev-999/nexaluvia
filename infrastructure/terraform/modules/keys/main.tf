@@ -16,18 +16,18 @@ resource "aws_kms_key" "main" {
         Action    = ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:DescribeKey"]
         Resource  = "*"
         Condition = { StringEquals = { "aws:SourceAccount" = var.account_id }, ArnLike = { "aws:SourceArn" = "arn:aws:logs:us-east-1:${var.account_id}:*" } }
-    }, {
-      Effect    = "Allow"
-      Principal = { Service = "logs.ap-northeast-1.amazonaws.com" }
-      Action    = ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:DescribeKey"]
-      Resource  = "*"
-      Condition = { ArnLike = { "kms:EncryptionContext:aws:logs:arn" = [
-        "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/*",
-        "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/ec-${var.environment}/*",
-        "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/ec-${var.environment}/postgresql",
-        "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/lambda/${var.environment}-job-watch",
-        "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/lambda/ec-${var.environment}-*"
-      ] } }
+        }, {
+        Effect    = "Allow"
+        Principal = { Service = "logs.ap-northeast-1.amazonaws.com" }
+        Action    = ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:DescribeKey"]
+        Resource  = "*"
+        Condition = { ArnLike = { "kms:EncryptionContext:aws:logs:arn" = [
+          "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/*",
+          "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/ec-${var.environment}/*",
+          "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/ec-${var.environment}/postgresql",
+          "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/lambda/${var.environment}-job-watch",
+          "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/lambda/ec-${var.environment}-*"
+        ] } }
     }] : statement if each.key == "data"])
   })
   lifecycle { prevent_destroy = true }

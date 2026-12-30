@@ -87,8 +87,8 @@ resource "aws_iam_role_policy" "batch_log_archive" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Action = ["logs:FilterLogEvents", "logs:DescribeLogStreams"]
+      Effect   = "Allow"
+      Action   = ["logs:FilterLogEvents", "logs:DescribeLogStreams"]
       Resource = concat([for s in ["www", "admin", "api", "batch"] : "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ec/${var.environment}/${s}/*"], ["arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/aws/rds/cluster/${local.name}/postgresql"])
     }]
   })

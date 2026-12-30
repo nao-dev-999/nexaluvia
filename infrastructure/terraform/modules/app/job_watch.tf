@@ -7,7 +7,7 @@ variable "test_job_deadlines" {
   type    = map(list(number))
   default = {}
   validation {
-    condition = alltrue([for k, v in var.test_job_deadlines : length(v) == 3 && try(v[0] >= 0 && v[0] < 1440 && v[1] >= 0 && v[1] <= 1440 && v[2] >= 0 && v[2] <= 31, false)])
+    condition     = alltrue([for k, v in var.test_job_deadlines : length(v) == 3 && try(v[0] >= 0 && v[0] < 1440 && v[1] >= 0 && v[1] <= 1440 && v[2] >= 0 && v[2] <= 31, false)])
     error_message = "Provide explicit three-value test deadline specifications."
   }
 }
@@ -41,7 +41,7 @@ resource "aws_cloudwatch_log_group" "job_watch" {
   count             = local.job_watch_enabled ? 1 : 0
   name              = "/aws/lambda/${local.job_watch_name}"
   retention_in_days = 14
-  kms_key_id = var.data_key_arn
+  kms_key_id        = var.data_key_arn
 }
 resource "aws_iam_role" "job_watch" {
   count = local.job_watch_enabled ? 1 : 0
@@ -65,15 +65,15 @@ resource "aws_iam_role_policy" "job_watch" {
   })
 }
 resource "aws_lambda_function" "job_watch" {
-  count            = local.job_watch_enabled ? 1 : 0
-  function_name    = local.job_watch_name
-  role             = aws_iam_role.job_watch[0].arn
-  runtime          = "python3.13"
-  architectures    = ["arm64"]
-  handler          = "job_watch.handler"
-  filename         = data.archive_file.job_watch[0].output_path
-  source_code_hash = data.archive_file.job_watch[0].output_base64sha256
-  timeout          = 120
+  count                          = local.job_watch_enabled ? 1 : 0
+  function_name                  = local.job_watch_name
+  role                           = aws_iam_role.job_watch[0].arn
+  runtime                        = "python3.13"
+  architectures                  = ["arm64"]
+  handler                        = "job_watch.handler"
+  filename                       = data.archive_file.job_watch[0].output_path
+  source_code_hash               = data.archive_file.job_watch[0].output_base64sha256
+  timeout                        = 120
   reserved_concurrent_executions = 1
   environment {
     variables = {

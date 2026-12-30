@@ -6,27 +6,27 @@ locals {
   security_enabled = var.enable_security_events && var.environment != "dev"
   security_patterns = { for k, pattern in {
     malware = jsonencode({
-      source = ["aws.guardduty"]
+      source        = ["aws.guardduty"]
       "detail-type" = ["GuardDuty Malware Protection Object Scan Result"]
       detail = {
-        s3ObjectDetails = { bucketName = [var.bucket_names["images"], var.bucket_names["files"]] }
+        s3ObjectDetails   = { bucketName = [var.bucket_names["images"], var.bucket_names["files"]] }
         scanResultDetails = { scanResultStatus = [{ "anything-but" = "NO_THREATS_FOUND" }] }
       }
     })
     config = jsonencode({
-      source = ["aws.config"]
+      source        = ["aws.config"]
       "detail-type" = ["Config Rules Compliance Change"]
-      detail = { newEvaluationResult = { complianceType = ["NON_COMPLIANT"] } }
+      detail        = { newEvaluationResult = { complianceType = ["NON_COMPLIANT"] } }
     })
     rotation = jsonencode({
-      source = ["aws.secretsmanager"]
+      source        = ["aws.secretsmanager"]
       "detail-type" = ["AWS Service Event via CloudTrail"]
-      detail = { eventSource = ["secretsmanager.amazonaws.com"], eventName = ["RotationFailed"] }
+      detail        = { eventSource = ["secretsmanager.amazonaws.com"], eventName = ["RotationFailed"] }
     })
     emergency = jsonencode({
-      source = [{ prefix = "aws." }]
+      source        = [{ prefix = "aws." }]
       "detail-type" = ["AWS API Call via CloudTrail", "AWS Console Sign In via CloudTrail"]
-      detail = { userIdentity = { userName = ["ec-emergency"] } }
+      detail        = { userIdentity = { userName = ["ec-emergency"] } }
     })
   } : k => pattern if local.security_enabled && (k == "malware" || var.environment == "prod") }
 }
@@ -75,9 +75,9 @@ resource "aws_lambda_function" "security_event" {
   environment {
     variables = {
       BUCKETS = jsonencode([var.bucket_names["images"], var.bucket_names["files"]])
-      IMAGES = var.bucket_names["images"]
-      DIST = aws_cloudfront_distribution.main.id
-      TOPIC = aws_sns_topic.alert.arn
+      IMAGES  = var.bucket_names["images"]
+      DIST    = aws_cloudfront_distribution.main.id
+      TOPIC   = aws_sns_topic.alert.arn
     }
   }
   depends_on = [aws_iam_role_policy.security_event]

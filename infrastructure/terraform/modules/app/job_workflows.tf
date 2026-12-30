@@ -55,12 +55,12 @@ resource "aws_sfn_state_machine" "jobnet" {
   role_arn = aws_iam_role.workflow[0].arn
   type     = "STANDARD"
   definition = templatefile("${path.module}/jobs/jn-${each.key}.json.tftpl", {
-    cluster_arn  = aws_ecs_cluster.main.arn
-    batch_task   = aws_ecs_task_definition.job["batch"].arn
-    subnets_json = jsonencode(var.network.subnets.app)
-    batch_sg     = var.network.sg_ids.batch
-    alert_topic  = aws_sns_topic.alert.arn
-    approval_enabled = tostring(local.approval_enabled)
+    cluster_arn         = aws_ecs_cluster.main.arn
+    batch_task          = aws_ecs_task_definition.job["batch"].arn
+    subnets_json        = jsonencode(var.network.subnets.app)
+    batch_sg            = var.network.sg_ids.batch
+    alert_topic         = aws_sns_topic.alert.arn
+    approval_enabled    = tostring(local.approval_enabled)
     approval_lambda_arn = try(aws_lambda_function.approval[0].arn, "arn:aws:lambda:ap-northeast-1:${var.account_id}:function:${local.approval_name}")
   })
   logging_configuration {

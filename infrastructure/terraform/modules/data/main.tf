@@ -69,7 +69,7 @@ resource "aws_rds_cluster" "main" {
   skip_final_snapshot             = false
   final_snapshot_identifier       = var.final_snapshot_identifier
   enabled_cloudwatch_logs_exports = ["postgresql"]
-  depends_on = [aws_cloudwatch_log_group.postgresql]
+  depends_on                      = [aws_cloudwatch_log_group.postgresql]
   lifecycle { prevent_destroy = true }
 }
 resource "aws_rds_cluster_instance" "main" {
