@@ -15,9 +15,9 @@ def load(name, path):
     spec.loader.exec_module(mod)
     return mod
 
-watch = load("watch", "app/lambda/job_watch.py")
-approval = load("approval", "app/lambda/accounting_approval.py")
-rotation = load("rotation", "data/lambda/db_rotation.py")
+watch = load("watch", "lambda/lambda/job_watch.py")
+approval = load("approval", "lambda/lambda/accounting_approval.py")
+rotation = load("rotation", "lambda-data/lambda/db_rotation.py")
 JST = ZoneInfo("Asia/Tokyo")
 
 class JobWatch(unittest.TestCase):
@@ -48,7 +48,7 @@ class Approval(unittest.TestCase):
             approval.identity({"requestContext":{"authorizer":{"iam":{"userArn":"arn:aws:sts::123456789012:assumed-role/arbitrary/NAO"}}}})
 
 
-operator = load("operator", "app/lambda/operator_control.py")
+operator = load("operator", "lambda/lambda/operator_control.py")
 
 class Operator(unittest.TestCase):
     config = {

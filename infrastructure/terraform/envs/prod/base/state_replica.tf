@@ -1,13 +1,10 @@
-variable "enable_state_replication" {
-  type    = bool
-  default = false
-}
 resource "aws_s3_bucket" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
   bucket   = "${var.state_bucket}-osaka"
   lifecycle { prevent_destroy = true }
 }
+
 resource "aws_s3_bucket_public_access_block" "state_replica" {
   provider                = aws.osaka
   count                   = var.enable_state_replication ? 1 : 0
@@ -17,18 +14,21 @@ resource "aws_s3_bucket_public_access_block" "state_replica" {
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
+
 resource "aws_s3_bucket_ownership_controls" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
   bucket   = aws_s3_bucket.state_replica[0].id
   rule { object_ownership = "BucketOwnerEnforced" }
 }
+
 resource "aws_s3_bucket_versioning" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
   bucket   = aws_s3_bucket.state_replica[0].id
   versioning_configuration { status = "Enabled" }
 }
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
@@ -40,15 +40,17 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state_replica" {
     }
   }
 }
+
 resource "aws_s3_bucket_policy" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
   bucket   = aws_s3_bucket.state_replica[0].id
-  policy = jsonencode({
+  policy   = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [aws_s3_bucket.state_replica[0].arn, "${aws_s3_bucket.state_replica[0].arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }]
   })
 }
+
 resource "aws_s3_bucket_lifecycle_configuration" "state_replica" {
   provider = aws.osaka
   count    = var.enable_state_replication ? 1 : 0
@@ -61,18 +63,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "state_replica" {
   }
   depends_on = [aws_s3_bucket_versioning.state_replica]
 }
+
 resource "aws_iam_role" "state_replica" {
-  count = var.enable_state_replication ? 1 : 0
-  name  = "ec-prod-state-replication"
+  count              = var.enable_state_replication ? 1 : 0
+  name               = "ec-prod-state-replication"
   assume_role_policy = jsonencode({
     Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "s3.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
+
 resource "aws_iam_role_policy" "state_replica" {
-  count = var.enable_state_replication ? 1 : 0
-  role  = aws_iam_role.state_replica[0].id
+  count  = var.enable_state_replication ? 1 : 0
+  role   = aws_iam_role.state_replica[0].id
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["s3:GetReplicationConfiguration", "s3:ListBucket"], Resource = "arn:aws:s3:::${var.state_bucket}" },
       { Effect = "Allow", Action = ["s3:GetObjectVersionForReplication", "s3:GetObjectVersionAcl", "s3:GetObjectVersionTagging"], Resource = "arn:aws:s3:::${var.state_bucket}/prod/*/terraform.tfstate*" },
@@ -82,6 +86,7 @@ resource "aws_iam_role_policy" "state_replica" {
     ]
   })
 }
+
 resource "aws_s3_bucket_replication_configuration" "state" {
   count  = var.enable_state_replication ? 1 : 0
   bucket = var.state_bucket

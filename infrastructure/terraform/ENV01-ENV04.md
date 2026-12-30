@@ -106,3 +106,11 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - 実機で確認する項目: Secrets Managerローテーション境界・JPA全マッピング・コネクション切断/滞留・Readerレプリカ遅延、RedisユーザーACL、Lambda/VPC/TLS、CloudFrontキャッシュ/社内IP事前確認、実ログのCloudWatchメトリクスとSNS復旧通知。初期無効、AWS apply未実施。ログイン/注文/ブラウザ/メール等の未実装業務イベント、停止延長や通知集約、BT0018以外の業務バッチは残る。
 
 - Lambda VPC attachmentに必要なEC2 ENI操作はAWSの必要権限に従い全リソースを対象とするが、東京リージョンに限定し、Lambdaコードへの権限の継承を `lambda:SourceFunctionArn` で明示拒否する。Secretは同一環境アカウントのみ。SonarCloudのIAMワイルドカード指摘はAWSの必須権限・明示Deny・実機の権限検証を踏まえてレビューする（抑止設定は行わない）。
+
+## サービス別モジュールへの構成変更（A案）
+
+- `modules/` は AWS サービス単位（vpc、security-group、alb、ecs、rds、s3 等）に分割し、環境別の設定値を扱う profile は維持する。S3/IAM 等の異なる責務はサービス名＋接尾辞とする。
+- 各モジュールは main.tf、variables.tf、outputs.tf、locals.tf、versions.tf を分離し、データ参照は data.tf に配置する。該当する定義がないファイルは空とする。
+- dev/test/stg/prod の base/data/app の12 State、backend key、root のモジュール名・output 契約を維持する。共通の組み立ては envs/_shared 配下へ移し、AWS リソースの直接定義は置かない。
+- 既存292リソース定義の旧アドレスから新しい子モジュールへの moved ブロックを用意した。元の明示的な依存関係を維持するために一部 terraform_data を追加する（AWS リソースではない）。State 移行前の image-only リリースは禁止し、初回インフラ plan でアドレス移動・依存用 State 追加以外の意図しない差分（特に削除・再作成）がないことを全 root で確認してから承認する。
+- ジョブ定義生成パスとリリース時の ECS/Step Functions アドレス判定を新構成に合わせる。AWS plan/apply は未実施。

@@ -17,12 +17,12 @@ def api_plan():
     after = copy.deepcopy(containers)
     after[0]["image"] = NEW
     return {"complete": True, "resource_changes": [
-        {"address": 'module.app.aws_ecs_task_definition.main["api"]', "change": {
+        {"address": 'module.app.module.ecs.aws_ecs_task_definition.main["api"]', "change": {
             "actions": ["delete", "create"], "replace_paths": [["container_definitions"]],
             "before": {"container_definitions": json.dumps(containers), "revision": 1, "role": "same"},
             "after": {"container_definitions": json.dumps(after), "role": "same"},
             "after_unknown": {"revision": True}}},
-        {"address": 'module.app.aws_ecs_service.main["api"]', "change": {
+        {"address": 'module.app.module.ecs.aws_ecs_service.main["api"]', "change": {
             "actions": ["update"], "before": {"task_definition": "old", "role": "same"},
             "after": {"role": "same"}, "after_unknown": {"task_definition": True}}}
     ]}
@@ -55,7 +55,7 @@ class ReleaseOpsTest(unittest.TestCase):
 
     def test_rejects_unrelated_resource(self):
         plan = api_plan()
-        plan["resource_changes"].append({"address": "module.app.aws_lb.main", "change": {"actions": ["delete"]}})
+        plan["resource_changes"].append({"address": "module.app.module.alb.aws_lb.main", "change": {"actions": ["delete"]}})
         with self.assertRaises(ValueError):
             validate_plan(plan, "api", OLD, NEW)
 

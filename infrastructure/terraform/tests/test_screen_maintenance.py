@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock
 
-path = Path(__file__).resolve().parents[1] / "modules/app/lambda/screen_maintenance.py"
+path = Path(__file__).resolve().parents[1] / "modules/lambda/lambda/screen_maintenance.py"
 spec = importlib.util.spec_from_file_location("screen_maintenance", path)
 maintenance = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(maintenance)

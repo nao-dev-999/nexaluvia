@@ -44,15 +44,15 @@ def target_refs(digests, target_account):
 
 def task_address(stage):
     group = "job" if stage in {"migration", "batch"} else "main"
-    return f'module.app.aws_ecs_task_definition.{group}["{stage}"]'
+    return f'module.app.module.ecs.aws_ecs_task_definition.{group}["{stage}"]'
 
 
 def service_address(stage):
-    return f'module.app.aws_ecs_service.main["{stage}"]'
+    return f'module.app.module.ecs.aws_ecs_service.main["{stage}"]'
 
 
 def batch_address(address):
-    return re.fullmatch(r'module\.app\.aws_sfn_state_machine\.jobnet\["(?:0[1-9]|1[0-2]|90)"\]', address)
+    return re.fullmatch(r'module\.app\.module\.stepfunctions\.aws_sfn_state_machine\.jobnet\["(?:0[1-9]|1[0-2]|90)"\]', address)
 
 
 def changed_fields(change):
