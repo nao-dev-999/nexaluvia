@@ -268,7 +268,7 @@ resource "aws_iam_role_policy" "infra_ci_guard" {
     Statement = [{
       Effect = "Deny"
       Action = concat(["iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue"],
-        each.key == "plan" ? ["iam:PassRole", "ecs:RunTask", "ecs:UpdateService", "states:StartExecution", "ecs:ExecuteCommand", "ssm:StartSession"] : [])
+      each.key == "plan" ? ["iam:PassRole", "ecs:RunTask", "ecs:UpdateService", "states:StartExecution", "ecs:ExecuteCommand", "ssm:StartSession"] : [])
       Resource = "*"
     }]
   })
