@@ -12,6 +12,9 @@ variable "secret_arns" {
   default = {}
 }
 module "app" {
+  vpn_id = try(data.terraform_remote_state.base.outputs.vpn_id, null)
+  enable_job_schedules = var.enable_job_schedules
+  test_job_cron = var.test_job_cron
   publish_dns                 = var.publish_dns
   enable_shutdown_schedule    = var.enable_shutdown_schedule
   database_cluster_identifier = "ec-${local.environment}"
@@ -72,3 +75,13 @@ variable "publish_dns" {
 }
 
 output "alert_topic_arn" { value = module.app.alert_topic_arn }
+
+variable "enable_job_schedules" {
+  type = bool
+  default = false
+}
+variable "test_job_cron" {
+  type = map(string)
+  default = {}
+}
+output "jobnet_arns" { value = module.app.jobnet_arns }

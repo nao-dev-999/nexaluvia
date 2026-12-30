@@ -36,10 +36,19 @@ backend.hcl.example を元に Git 管理外で入力する。State に対する�
 GitHub Actions は AWS 認証なしで profile の terraform test と、全12 root の init -backend=false / validate を行う。fmt -check で未整形の差分を検出する。実環境plan/applyは対象外。
 初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。改修後はprofile test・12 root validateが成功。整形チェックを追加した最終コミットのCI結果はPRのチェックで確認する。
 
-## 未実装・設計差分（全環境共通、完了扱い不可）
-- 社内DNSフォワーダー/Route 53 Resolver、セキュリティグループ切替及びOAC許可の実環境検証。
-- IAMの運用者・リリース権限、Secrets Managerのリソース作成・ローテーション・大阪コピー、GuardDuty/Config/CloudTrailのアカウント単位管理。devとprodが別アカウントであることを確認してからECRを管理する。既存ECRはimportが必要。
-- S3の注文月を基準としたarchive期限・レプリカlifecycle、GuardDuty Malware Protection、CloudFrontログ、WAFログS3配信（現在はus-east-1のCloudWatch Logsで1年間保存、ヘッダー等をredact）、KMSログ配信用ポリシー、State/ECRの大阪コピー、レプリカbucketの詳細lifecycle/ポリシー。
-- ECS FireLens、ジョブ単位Step Functions・業務スケジュール（batch/migration/workのタスク定義はdigest入力時に作成）、アプリ環境変数・全ヘルスチェックの実機適合確認。
-- ALB全体の5xx率/遅延をカナリア停止条件としたためサービス別判定は未実装。CloudWatch業務メトリクス・Synthetics・VPN・データ層監視（CPU/接続・cache・search赤以外）・GuardDuty通知の残り、停止起動順・延長の実環境検証。
-- TFLint/Trivy/Sonar、実環境plan、障害時復旧・カナリアの切戻し試験。設計との差分が残るため、現時点で本番稼働できる構成ではない。
+## ジョブ・監査・ログの追加
+- JN0001〜JN0012と手動JN0090は job 定義から生成する。CIで生成差分を検査する。batchのdigest指定時のみ作成。devは手動、testの時刻はtest_job_cron、stg/prodの定期時刻は設計値を使用。enable_job_schedules=false が初期値。ECS起動失敗、終了コード0/1/9、リトライ可否、並列・依存関係を定義。BT0017/BT0021は次期。BT0016の手動再実行は承認機構完成まで禁止。
+- enable_account_audit=true はdev/prodのみでアカウント単位のCloudTrail・AWS Config・GuardDutyを管理。既存設定は先にimportし、他システムへの影響と管理責任を確認する。GuardDuty/Configは東京、CloudTrailはマルチリージョン。監査バケットはKMS暗号化・バージョニング・公開遮断。
+- managed_secret_namesは秘密のメタデータを作り、prodは大阪にレプリカを作る。秘密値はTerraformで管理しない。rotation_lambda_arnsは初期値投入済みのSecretと検証済みのLambdaを指定する場合のみ設定する。
+- enable_ecr_replicationはprodのレジストリ設定を専有管理する場合のみ有効化。既存設定との統合が必要。既存タグの遡及レプリケーションは対象外。
+- enable_malware_scanは対象S3プレフィックスのGuardDuty Malware Protectionを有効にする。タグがTHREATS_FOUNDのオブジェクトへの読み取りは禁止。スキャン完了前の読み取り制御・通知は別途必要。
+- imagesにARM64対応のlog-routerをdigest指定した場合、FireLensでアプリ・ジョブログをサービス別CloudWatch Logsへ送信する。未指定時はawslogs。Fargateの非rootルーター起動、メモリサイズと実イメージは事前に検証する。
+- ECSメモリ、ELB自身の5xx、RDSデッドロック、検索空き容量、VPN両系断のアラームを追加。閾値・データ欠損時の運用は環境構築後に調整する。
+
+## 未実装・設計差分（完了扱い不可）
+- 社内DNSフォワーダー/Route 53 Resolver、SG切替及びOAC許可の実環境検証。
+- IAM運用者・リリース権限、実際のSecrets Manager初期値/ローテーションLambda、GuardDuty通知・他リージョンのConfig/GuardDuty、既存監査設定との統合。
+- S3注文月基準archive期限・レプリカlifecycle、CloudFrontログ、WAFログS3配信（現状CloudWatch Logs）、State大阪コピー、ログ詳細分類・S3アーカイブ、マルウェアスキャン完了前の隔離。
+- 業務バッチアプリ本体・ジョブ期限監視Lambda・BT0016承認ワークフロー、ECS/Step Functions実行結果の検証、アプリ環境変数・ヘルスチェック実機確認。
+- サービス別カナリア停止条件、CloudWatch業務メトリクス・Synthetics・残りの監視項目、停止起動順・延長の実環境検証。
+- TFLint/Trivy/Sonar、実環境plan、障害時復旧・カナリア切戻し試験。設計差分が残るため、本番稼働できる構成ではない。

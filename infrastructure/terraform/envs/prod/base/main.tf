@@ -85,3 +85,56 @@ variable "runtime_db_secret_arns" {
   type    = map(string)
   default = {}
 }
+
+variable "enable_account_audit" {
+  type = bool
+  default = false
+}
+module "audit" {
+  count = var.enable_account_audit && contains(["dev", "prod"], local.environment) ? 1 : 0
+  source = "../../../modules/audit"
+  environment = local.environment
+  account_id = var.account_id
+  bucket_prefix = var.bucket_prefix
+}
+variable "managed_secret_names" {
+  type = set(string)
+  default = []
+  validation {
+    condition = alltrue([for n in var.managed_secret_names : can(regex("^[A-Za-z0-9/_+=.@-]+$", n))])
+    error_message = "Specify secret name suffixes only."
+  }
+}
+variable "rotation_lambda_arns" {
+  type = map(string)
+  default = {}
+}
+module "managed_secrets" {
+  source = "../../../modules/secrets"
+  environment = local.environment
+  names = var.managed_secret_names
+  key_arn = module.keys.keys.data
+  replica_key_arn = try(module.keys.replica_keys.data, null)
+  rotation_lambda_arns = var.rotation_lambda_arns
+}
+output "managed_secret_arns" { value = module.managed_secrets.arns }
+
+variable "enable_ecr_replication" {
+  type = bool
+  default = false
+}
+resource "aws_ecr_replication_configuration" "osaka" {
+  count = var.enable_ecr_replication ? 1 : 0
+  replication_configuration {
+    rule {
+      destination {
+        region = "ap-northeast-3"
+        registry_id = var.account_id
+      }
+      repository_filter {
+        filter = "ec-"
+        filter_type = "PREFIX_MATCH"
+      }
+    }
+  }
+}

@@ -13,7 +13,7 @@ variable "office_cidrs" { type = set(string) }
 variable "images" {
   type = map(string)
   validation {
-    condition     = alltrue([for k in ["www", "admin", "api"] : can(regex("@sha256:[a-f0-9]{64}$", var.images[k]))])
+    condition     = alltrue([for k in ["www", "admin", "api"] : can(regex("@sha256:[a-f0-9]{64}$", var.images[k]))]) && alltrue([for image in values(var.images) : can(regex("@sha256:[a-f0-9]{64}$", image))])
     error_message = "Each application image must be pinned by its SHA-256 digest."
   }
 }
@@ -168,7 +168,7 @@ resource "aws_ecs_task_definition" "main" {
     cpu_architecture        = "ARM64"
   }
   volume { name = "tmp" }
-  container_definitions = jsonencode([{
+  container_definitions = jsonencode(concat([{
     name                   = each.key
     image                  = var.images[each.key]
     essential              = true
@@ -184,15 +184,8 @@ resource "aws_ecs_task_definition" "main" {
       NEXALUVIA_OPENSEARCH_HOST = var.endpoints.search
     } : { name = k, value = v }]
     secrets = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.main[each.key].name
-        "awslogs-region"        = "ap-northeast-1"
-        "awslogs-stream-prefix" = "ecs"
-      }
-    }
-  }])
+    logConfiguration = local.app_log_configuration[each.key]
+  }], try(local.router_definitions[each.key], [])))
 }
 resource "aws_ecs_service" "main" {
   for_each               = local.services

@@ -21,7 +21,7 @@ resource "aws_ecs_task_definition" "job" {
     cpu_architecture        = "ARM64"
   }
   volume { name = "tmp" }
-  container_definitions = jsonencode([{
+  container_definitions = jsonencode(concat([{
     name                   = each.key
     image                  = each.value
     user                   = "1000"
@@ -36,15 +36,8 @@ resource "aws_ecs_task_definition" "job" {
       { name = "TZ", value = "UTC" }
     ]
     secrets = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.job[each.key].name
-        "awslogs-region"        = "ap-northeast-1"
-        "awslogs-stream-prefix" = "ecs"
-      }
-    }
-  }])
+    logConfiguration = local.app_log_configuration[each.key]
+  }], try(local.router_definitions[each.key], [])))
   lifecycle {
     precondition {
       condition     = can(regex("@sha256:[a-f0-9]{64}$", each.value))

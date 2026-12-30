@@ -28,6 +28,7 @@ jobs:
       - run: terraform fmt -check -recursive -diff
       - run: terraform -chdir=modules/profile init -backend=false -input=false
       - run: terraform -chdir=modules/profile test
+      - run: python3 modules/app/jobs/generate.py --check
   validate:
     runs-on: ubuntu-latest
     strategy:

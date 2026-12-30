@@ -104,3 +104,17 @@ resource "aws_iam_role_policy" "secrets" {
     ]
   })
 }
+
+resource "aws_iam_role_policy" "firelens" {
+  for_each = setsubtract(local.services, toset(["log-router"]))
+  name = "firelens"
+  role = aws_iam_role.task[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "arn:aws:logs:ap-northeast-1:${var.account_id}:log-group:/ecs/${local.name}/${each.key}:log-stream:*"
+    }]
+  })
+}
