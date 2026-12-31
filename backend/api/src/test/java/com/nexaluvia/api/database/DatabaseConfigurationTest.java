@@ -24,6 +24,15 @@ class DatabaseConfigurationTest {
     }
 
     @Test
+    void localDatabaseUsesOnlyTheComposeDestination() {
+        var source = (org.springframework.jdbc.datasource.DriverManagerDataSource)
+                ApiDatabaseConfiguration.localSource("example-only");
+        assertEquals("jdbc:postgresql://postgres:5432/nexaluvia?sslmode=disable", source.getUrl());
+        assertEquals("ec_migration", source.getUsername());
+        assertThrows(IllegalArgumentException.class, () -> ApiDatabaseConfiguration.localSource(" "));
+    }
+
+    @Test
     void postgresUsesVerifiedTlsAndBoundedTimeouts() {
         var values = RotatingPostgresDataSource.settings();
         assertEquals("verify-full", values.getProperty("sslmode"));

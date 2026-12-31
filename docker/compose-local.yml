@@ -1,0 +1,118 @@
+# Local development only. Do not deploy this configuration to AWS.
+name: nexaluvia-local
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: nexaluvia
+      POSTGRES_USER: ec_migration
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${LOCAL_DB_PORT:-5432}:5432"
+    volumes:
+      - local-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ec_migration -d nexaluvia"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--notify-keyspace-events", "Egx"]
+    ports:
+      - "127.0.0.1:${LOCAL_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  localstack:
+    build:
+      context: ..
+      dockerfile: docker/local/localstack.Dockerfile
+    environment:
+      SERVICES: s3,logs
+      AWS_DEFAULT_REGION: ap-northeast-1
+    ports:
+      - "127.0.0.1:${LOCAL_AWS_PORT:-4566}:4566"
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal s3api head-bucket --bucket nexaluvia-local-oplogs && awslocal logs describe-log-groups --log-group-name-prefix /aws/rds/cluster/ec-local/postgresql --query 'length(logGroups)' --output text | grep -qx 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+  opensearch:
+    build:
+      context: opensearch
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:${LOCAL_SEARCH_PORT:-9200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:9200/_cluster/health?wait_for_status=yellow"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  migrate:
+    build:
+      context: ..
+      dockerfile: docker/local/java.Dockerfile
+      target: migrate
+    environment:
+      NEXALUVIA_MIGRATION_JDBC_URL: jdbc:postgresql://postgres:5432/nexaluvia
+      NEXALUVIA_MIGRATION_USER: ec_migration
+      NEXALUVIA_MIGRATION_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    build:
+      context: ..
+      dockerfile: docker/local/java.Dockerfile
+      target: api
+    environment:
+      SPRING_PROFILES_ACTIVE: database,redis-session,local-development
+      LOCAL_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_SSL_ENABLED: "false"
+      SPRING_DATA_REDIS_TIMEOUT: 1s
+      SPRING_DATA_REDIS_CONNECT_TIMEOUT: 1s
+    ports:
+      - "127.0.0.1:${LOCAL_API_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  shop:
+    build:
+      context: ..
+      dockerfile: docker/local/shop.Dockerfile
+    environment:
+      ADMISSION_REDIS_URL: redis://redis:6379
+    ports:
+      - "127.0.0.1:${LOCAL_SHOP_PORT:-3000}:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+  batch:
+    profiles: ["batch"]
+    build:
+      context: ..
+      dockerfile: docker/local/java.Dockerfile
+      target: batch
+    environment:
+      NEXALUVIA_LOCAL_BATCH: "true"
+      LOCAL_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_healthy
+volumes:
+  local-db:

@@ -2,6 +2,7 @@ package com.nexaluvia.batch;
 
 import com.nexaluvia.batch.archive.ArchiveOptions;
 import com.nexaluvia.batch.archive.LogArchiveJob;
+import java.net.URI;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -12,6 +13,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import com.nexaluvia.core.CoreModule;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
@@ -36,6 +40,9 @@ public class BatchApplication {
         }
         LOG.info("B0001 BT0018 start");
         try {
+            if ("true".equals(System.getenv("NEXALUVIA_LOCAL_BATCH"))) {
+                return executeLocal(options);
+            }
             String environment = required("NEXALUVIA_ENV");
             if (!java.util.Set.of("dev", "test", "stg", "prod").contains(environment)) {
                 throw new IllegalArgumentException("Invalid environment");
@@ -51,6 +58,23 @@ public class BatchApplication {
         } catch (Exception ex) {
             LOG.error("B0009 BT0018 failed: {}", ex.getClass().getSimpleName());
             return 9;
+        }
+    }
+
+    private static int executeLocal(ArchiveOptions options) throws SQLException {
+        var endpoint = URI.create("http://localstack:4566");
+        // Dummy emulator credentials, never the default AWS credential provider chain.
+        var credentials = StaticCredentialsProvider.create(AwsBasicCredentials.create("test", "test"));
+        var config = ClientOverrideConfiguration.builder().apiCallTimeout(Duration.ofSeconds(30))
+                .apiCallAttemptTimeout(Duration.ofSeconds(10)).build();
+        try (var db = DriverManager.getConnection("jdbc:postgresql://postgres:5432/nexaluvia?sslmode=disable",
+                    "ec_migration", required("LOCAL_DB_PASSWORD"));
+                var logs = CloudWatchLogsClient.builder().endpointOverride(endpoint).region(Region.AP_NORTHEAST_1)
+                    .credentialsProvider(credentials).overrideConfiguration(config).build();
+                var s3 = S3Client.builder().endpointOverride(endpoint).region(Region.AP_NORTHEAST_1)
+                    .credentialsProvider(credentials).forcePathStyle(true).overrideConfiguration(config).build()) {
+            return new LogArchiveJob(logs, s3, "local", "nexaluvia-local-logs", "nexaluvia-local-oplogs", options)
+                    .run(db);
         }
     }
 
