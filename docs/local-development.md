@@ -31,7 +31,7 @@ migrateコンテナの終了コードが0になった後、APIが起動します
 | サービス | ホスト側の接続先 | 用途 |
 | --- | --- | --- |
 | shop | http://127.0.0.1:3000 | Next.js（現時点では初期画面） |
-| API | http://127.0.0.1:8080/v1/categories | AP0003 カテゴリ取得 |
+| API | http://127.0.0.1:8080/v1/categories | AP0003 カテゴリ取得（BFFヘッダー必須） |
 | PostgreSQL 17 | 127.0.0.1:5432 | Aurora代替 |
 | Redis 7.2 | 127.0.0.1:6379 | ElastiCache代替 |
 | LocalStack | http://127.0.0.1:4566 | S3 / CloudWatch Logsのローカル代替 |
@@ -45,13 +45,13 @@ migrateコンテナの終了コードが0になった後、APIが起動します
 
 ```bash
 curl --fail http://127.0.0.1:3000/health
-curl --fail http://127.0.0.1:8080/v1/categories
+curl --fail -H "X-Client-Ip: 127.0.0.1" http://127.0.0.1:8080/v1/categories
 curl --fail http://127.0.0.1:9200/_cluster/health
 docker compose --env-file docker/local/.env -f docker/compose-local.yml exec redis redis-cli ping
 docker compose --env-file docker/local/.env -f docker/compose-local.yml exec localstack awslocal s3 ls --region ap-northeast-1
 ```
 
-Windows PowerShellでは `curl.exe` を使用してください。
+Windows PowerShellでは `curl.exe` を使用してください。APIの直接確認では既存のBFF前提を満たすため X-Client-Ip を明示します（ローカル検証時のみ）。
 初期データは登録しないためカテゴリAPIは通常 `{"items":[]}` を返します。起動直後に接続エラーの場合は少し待って再試行してください。
 
 ## バッチ BT0018（ログアーカイブ）
