@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
+import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisIndexedHttpSession;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "NEXALUVIA_TEST_REDIS", matches = "true")
@@ -33,6 +34,7 @@ class RedisSessionIntegrationTest {
             var repo = new RedisIndexedSessionRepository(template);
             repo.setRedisKeyNamespace("test:auth:" + UUID.randomUUID());
             repo.setDefaultSerializer(serializer);
+            repo.setFlushMode(RedisSessionConfiguration.class.getAnnotation(EnableRedisIndexedHttpSession.class).flushMode());
             long id = java.util.concurrent.ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
             var member = new SessionPrincipal(id, SessionPrincipal.Realm.MEMBER, null, 100);
             var admin = new SessionPrincipal(id, SessionPrincipal.Realm.ADMIN, "10", 100);
