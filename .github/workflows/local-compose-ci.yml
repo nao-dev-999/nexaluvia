@@ -28,9 +28,26 @@ jobs:
           docker compose -f docker/compose-local.yml up -d --build
       - name: Verify implemented endpoints
         run: |
-          curl --fail --retry 45 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/health
-          curl --fail --retry 45 --retry-connrefused --retry-delay 2 -H "X-Client-Ip: 127.0.0.1" http://127.0.0.1:8080/v1/categories | jq -e '.items == []'
-          curl --fail --retry 45 --retry-connrefused --retry-delay 2 http://127.0.0.1:9200/_cluster/health
+          # A running container may reset TCP connections before its HTTP server is ready.
+          # Capture each attempt separately so a partial response cannot corrupt the JSON assertion.
+          wait_http() {
+            local response
+            for attempt in $(seq 1 60); do
+              if response=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 "$@"); then
+                printf '%s\n' "$response"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "HTTP endpoint did not become ready: $*" >&2
+            return 1
+          }
+          shop=$(wait_http http://127.0.0.1:3000/health)
+          jq -e '.status == "UP"' <<< "$shop"
+          categories=$(wait_http -H "X-Client-Ip: 127.0.0.1" http://127.0.0.1:8080/v1/categories)
+          jq -e '.items == []' <<< "$categories"
+          search=$(wait_http "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s")
+          jq -e '.status == "yellow" or .status == "green"' <<< "$search"
           docker compose -f docker/compose-local.yml exec -T redis redis-cli ping | grep -qx PONG
       - name: Verify local log archive
         run: |
@@ -38,7 +55,9 @@ jobs:
           docker compose -f docker/compose-local.yml exec -T localstack awslocal s3 ls s3://nexaluvia-local-logs --recursive --region ap-northeast-1 | grep 'logs.jsonl.gz'
       - name: Diagnostics
         if: failure()
-        run: docker compose -f docker/compose-local.yml logs --no-color
+        run: |
+          docker compose -f docker/compose-local.yml ps -a
+          docker compose -f docker/compose-local.yml logs --no-color
       - name: Cleanup
         if: always()
         run: docker compose -f docker/compose-local.yml down -v
