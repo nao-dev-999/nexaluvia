@@ -1,0 +1,55 @@
+name: API Contract CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned oasdiff
+        run: |
+          mkdir -p "$RUNNER_TEMP/oasdiff"
+          curl --fail --silent --show-error --location \
+            https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz \
+            --output "$RUNNER_TEMP/oasdiff.tar.gz"
+          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP/oasdiff" oasdiff
+      - name: Validate OpenAPI
+        run: |
+          "$RUNNER_TEMP/oasdiff/oasdiff" validate backend/openapi/openapi.json \
+            --allow-external-refs=false --fail-on ERR
+      - name: Verify frontend generated types
+        working-directory: frontend/shared
+        run: |
+          npm ci --ignore-scripts
+          npm run generate
+          test -z "$(git status --porcelain -- generated)"
+      - name: Block incompatible changes to the versioned contract
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git cat-file -e "${BASE_SHA}^{commit}"
+          if git cat-file -e "${BASE_SHA}:backend/openapi/openapi.json" 2>/dev/null; then
+            git show "${BASE_SHA}:backend/openapi/openapi.json" > "$RUNNER_TEMP/base-openapi.json"
+            "$RUNNER_TEMP/oasdiff/oasdiff" breaking "$RUNNER_TEMP/base-openapi.json" backend/openapi/openapi.json \
+              --allow-external-refs=false --fail-on WARN
+          else
+            echo "Initial contract baseline: no previous OpenAPI file."
+          fi
