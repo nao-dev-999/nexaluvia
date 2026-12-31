@@ -1,14 +1,20 @@
 # OpenAPI contract
 
-The versioned contract is generated from actual Spring MVC controllers and response DTOs
-in a test-only Spring context. The OpenAPI generation library is not included in the
-runtime application. No Swagger UI or public API documentation route is enabled.
+Maintain `openapi.yaml` manually, separately from Java, according to the API design.
+Do not generate it from controllers or add OpenAPI-specific Java annotations.
+No Springdoc, Swagger UI or public API documentation route is enabled.
 
+For each API change, update the YAML, implementation and contract tests together.
 From `backend/`:
 
 ```sh
-./gradlew :api:test --tests '*OpenApiContractTest' -PwriteOpenApi
+./gradlew :api:test
 ```
+
+MockMvc tests compare actual AP0003 response status, media type, declared headers
+and JSON structure (including nullability) with the YAML. The test helper covers
+the schema constructs currently used by AP0003, not every OpenAPI feature.
+Add appropriate contract cases and extend the helper as new APIs are implemented.
 
 From `frontend/shared/`:
 
@@ -17,13 +23,7 @@ npm ci --ignore-scripts
 npm run generate
 ```
 
-Commit the generated OpenAPI JSON and TypeScript types alongside any API contract change.
-Normal Backend CI regenerates the document in memory and verifies exact equality;
-API Contract CI validates the document, checks generated TypeScript files for drift,
-and checks backward compatibility with the PR base contract (initial baseline excluded).
-The first baseline contains AP0003 only.
-
-The generation context discovers REST controllers. When adding a controller, provide
-its isolated service stub in the generation test context. Add operation IDs, parameters, response schemas and error responses
-as defined in the API design. The contract test does not execute business logic,
-connect to infrastructure, or replace API behavior tests.
+Commit the YAML and generated TypeScript types alongside any API contract change.
+API Contract CI validates the YAML, checks generated types for drift, and blocks
+backward-incompatible changes against the PR base contract (including the old JSON
+baseline during migration). The initial baseline contains AP0003 only.

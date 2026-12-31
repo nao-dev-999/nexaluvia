@@ -20,6 +20,7 @@
 - システムの固定ID（AP、IF、BT、SC、FN、ML、RP、JN、COM、E、V、Q、I、S、B）は接頭辞＋数字4桁（ゼロ埋め、ハイフンなし）とする。WBS・要件管理ID、外部サービス固有のコード、業務データの値はこの規則の対象外。ヘルスチェックの内部識別子 HEALTH はAPI IDではない。
 - 日時は Instant、日付は LocalDate を基本とする。
 - フロントは Next.js App Router、React、TypeScript。顧客向けと管理画面は別アプリ、共通部品は共有。OpenAPI から型を生成し、API 設計との整合を確認する。
+- OpenAPI は backend/openapi/openapi.yaml で手動管理し、API 設計書を正とする。Java に OpenAPI 専用アノテーションを記述しない。API 変更時は YAML、実装、契約テスト、フロントの生成型を同時に更新する。
 - PostgreSQL / Flyway。スキーマと移行手順は DB 設計に従う。移行済み SQL は変更せず、新しい移行で修正する。アプリ起動時の本番マイグレーションは行わない。
 - AWS / Terraform。構成、監視、ジョブ、デプロイは個別方式・基本設計の範囲で実装する。許可なくクラウドリソースの作成・変更・削除は行わない。
 
