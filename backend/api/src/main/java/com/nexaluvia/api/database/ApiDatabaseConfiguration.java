@@ -5,6 +5,15 @@ import java.util.Map;
 import javax.sql.DataSource;
 import com.nexaluvia.core.component.SqlLoggingDataSource;
 import com.nexaluvia.core.repository.CategoryRepository;
+import com.nexaluvia.core.repository.InventoryRepository;
+import com.nexaluvia.core.repository.PriceRepository;
+import com.nexaluvia.core.repository.ProductImageRepository;
+import com.nexaluvia.core.repository.ProductRepository;
+import com.nexaluvia.core.repository.ProductSearchFallbackRepository;
+import com.nexaluvia.core.repository.SkuRepository;
+import com.nexaluvia.core.service.catalog.ProductReadService;
+import com.nexaluvia.core.service.catalog.ProductSearchFallbackService;
+import java.time.Clock;
 import com.nexaluvia.core.service.CategoryQueryService;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -127,6 +136,17 @@ class ApiDatabaseConfiguration {
     @Bean
     CategoryQueryService categoryQueryService(CategoryRepository repository) {
         return new CategoryQueryService(repository);
+    }
+
+    @Bean
+    ProductReadService productReadService(ProductRepository products, ProductImageRepository images,
+            SkuRepository skus, PriceRepository prices, InventoryRepository inventories) {
+        return new ProductReadService(products, images, skus, prices, inventories, Clock.systemUTC());
+    }
+
+    @Bean
+    ProductSearchFallbackService productSearchFallbackService(@Qualifier("dataSource") DataSource source) {
+        return new ProductSearchFallbackService(new ProductSearchFallbackRepository(source), Clock.systemUTC());
     }
 
     @Bean

@@ -29,7 +29,9 @@ public final class OpenApiContractAssertions {
 
     public void assertResponse(String operationId, MvcResult result) throws IOException {
         var request = result.getRequest();
-        var operation = document.path("paths").path(request.getRequestURI())
+        var pattern = request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        String path = pattern == null ? request.getRequestURI() : pattern.toString();
+        var operation = document.path("paths").path(path)
                 .path(request.getMethod().toLowerCase(Locale.ROOT));
         assertEquals(operationId, operation.path("operationId").asString(), "OpenAPI operation");
         var response = result.getResponse();
@@ -69,6 +71,7 @@ public final class OpenApiContractAssertions {
             case "object" -> assertObject(schema, value, path);
             case "array" -> {
                 assertTrue(value.isArray(), path);
+                if (schema.has("maxItems")) assertTrue(value.size() <= schema.path("maxItems").asInt(), path);
                 for (var item : value) assertSchema(schema.path("items"), item, path + "[]");
             }
             case "string" -> {
@@ -98,6 +101,8 @@ public final class OpenApiContractAssertions {
 
     private void assertInteger(JsonNode schema, JsonNode value, String path) {
         assertTrue(value.isIntegralNumber(), path);
+        if (schema.has("minimum")) assertTrue(value.asLong() >= schema.path("minimum").asLong(), path);
+        if (schema.has("maximum")) assertTrue(value.asLong() <= schema.path("maximum").asLong(), path);
         switch (schema.path("format").asString()) {
             case "int32" -> assertTrue(value.canConvertToInt(), path);
             case "int64" -> assertTrue(value.canConvertToLong(), path);
