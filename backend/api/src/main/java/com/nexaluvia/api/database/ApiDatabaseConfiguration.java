@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.util.Map;
 import javax.sql.DataSource;
 import com.nexaluvia.core.component.SqlLoggingDataSource;
+import com.nexaluvia.core.repository.CategoryRepository;
+import com.nexaluvia.core.service.CategoryQueryService;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -95,6 +97,11 @@ class ApiDatabaseConfiguration {
     @Bean
     JpaTransactionManager transactionManager(EntityManagerFactory factory) {
         return new JpaTransactionManager(factory);
+    }
+
+    @Bean
+    CategoryQueryService categoryQueryService(CategoryRepository repository) {
+        return new CategoryQueryService(repository);
     }
 
     @Bean
