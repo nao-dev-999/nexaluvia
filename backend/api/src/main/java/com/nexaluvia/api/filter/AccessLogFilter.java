@@ -5,8 +5,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
@@ -61,7 +59,7 @@ public final class AccessLogFilter extends OncePerRequestFilter {
                 StructuredApiLog.access(
                         METHODS.contains(request.getMethod()) ? request.getMethod() : null,
                         route == null ? null : route.path(), status, status >= 400 ? code : null,
-                        LoginUserLogFilter.loggedUser(request), clientIp(request.getHeader("X-Client-Ip")),
+                        LoginUserLogFilter.loggedUser(request), ClientIpAddress.parse(request.getHeader("X-Client-Ip")),
                         TimeUnit.NANOSECONDS.toMillis(elapsedNanos));
                 if (route != null) {
                     ApplicationWarningLog.responseTime(getClass(), route.apiId(), elapsedNanos);
@@ -73,21 +71,4 @@ public final class AccessLogFilter extends OncePerRequestFilter {
         }
     }
 
-    // Only IP literals are allowed. Never emit arbitrary header text or resolve a hostname.
-    private static String clientIp(String value) {
-        if (value == null || value.length() > 45) return null;
-        if (value.indexOf(':') >= 0 && value.matches("[0-9a-fA-F:.]+")) {
-            try {
-                InetAddress.getByName(value);
-                return value;
-            } catch (UnknownHostException ignored) {
-                return null;
-            }
-        }
-        if (!value.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) return null;
-        for (String octet : value.split("\\.")) {
-            if (Integer.parseInt(octet) > 255 || (octet.length() > 1 && octet.startsWith("0"))) return null;
-        }
-        return value;
-    }
 }
