@@ -1,0 +1,931 @@
+{
+  "QueryLanguage": "JSONata",
+  "TimeoutSeconds": 16200,
+  "StartAt": "Import",
+  "States": {
+    "Import": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "BT0001-run-1",
+          "States": {
+            "BT0001-run-1": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 4320,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0001",
+                        "--timeout-minutes",
+                        "70"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0001-error-1"
+                }
+              ],
+              "Next": "BT0001-classify-1"
+            },
+            "BT0001-error-1": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0001-classify-1"
+            },
+            "BT0001-classify-1": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0001-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0001-warn"
+                }
+              ],
+              "Default": "BT0001-retry"
+            },
+            "BT0001-run-2": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 4320,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0001",
+                        "--timeout-minutes",
+                        "70"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0001-error-2"
+                }
+              ],
+              "Next": "BT0001-classify-2"
+            },
+            "BT0001-error-2": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0001-classify-2"
+            },
+            "BT0001-classify-2": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0001-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0001-warn"
+                }
+              ],
+              "Default": "BT0001-abnormal"
+            },
+            "BT0001-retry": {
+              "Type": "Wait",
+              "Seconds": 300,
+              "Next": "BT0001-run-2"
+            },
+            "BT0001-ok": {
+              "Type": "Pass",
+              "Output": {
+                "job": "BT0001",
+                "code": 0
+              },
+              "Next": "BT0002-run-1"
+            },
+            "BT0001-warn": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0001\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 1,
+                "job": "BT0001"
+              },
+              "Next": "BT0002-run-1"
+            },
+            "BT0001-abnormal": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0001\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 9,
+                "job": "BT0001"
+              },
+              "End": true
+            },
+            "BT0002-run-1": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 1920,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0002",
+                        "--timeout-minutes",
+                        "30"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0002-error-1"
+                }
+              ],
+              "Next": "BT0002-classify-1"
+            },
+            "BT0002-error-1": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0002-classify-1"
+            },
+            "BT0002-classify-1": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0002-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0002-warn"
+                }
+              ],
+              "Default": "BT0002-retry"
+            },
+            "BT0002-run-2": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 1920,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0002",
+                        "--timeout-minutes",
+                        "30"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0002-error-2"
+                }
+              ],
+              "Next": "BT0002-classify-2"
+            },
+            "BT0002-error-2": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0002-classify-2"
+            },
+            "BT0002-classify-2": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0002-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0002-warn"
+                }
+              ],
+              "Default": "BT0002-abnormal"
+            },
+            "BT0002-retry": {
+              "Type": "Wait",
+              "Seconds": 300,
+              "Next": "BT0002-run-2"
+            },
+            "BT0002-ok": {
+              "Type": "Pass",
+              "Output": {
+                "job": "BT0002",
+                "code": 0
+              },
+              "End": true
+            },
+            "BT0002-warn": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0002\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 1,
+                "job": "BT0002"
+              },
+              "End": true
+            },
+            "BT0002-abnormal": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0002\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 9,
+                "job": "BT0002"
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "wait-until",
+          "States": {
+            "BT0003-run-1": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 4320,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0003",
+                        "--timeout-minutes",
+                        "70"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0003-error-1"
+                }
+              ],
+              "Next": "BT0003-classify-1"
+            },
+            "BT0003-error-1": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0003-classify-1"
+            },
+            "BT0003-classify-1": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0003-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0003-warn"
+                }
+              ],
+              "Default": "BT0003-retry"
+            },
+            "BT0003-run-2": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 4320,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0003",
+                        "--timeout-minutes",
+                        "70"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0003-error-2"
+                }
+              ],
+              "Next": "BT0003-classify-2"
+            },
+            "BT0003-error-2": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0003-classify-2"
+            },
+            "BT0003-classify-2": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0003-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0003-warn"
+                }
+              ],
+              "Default": "BT0003-abnormal"
+            },
+            "BT0003-retry": {
+              "Type": "Wait",
+              "Seconds": 300,
+              "Next": "BT0003-run-2"
+            },
+            "BT0003-ok": {
+              "Type": "Pass",
+              "Output": {
+                "job": "BT0003",
+                "code": 0
+              },
+              "End": true
+            },
+            "BT0003-warn": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0003\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 1,
+                "job": "BT0003"
+              },
+              "End": true
+            },
+            "BT0003-abnormal": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0003\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 9,
+                "job": "BT0003"
+              },
+              "End": true
+            },
+            "wait-until": {
+              "Type": "Wait",
+              "Timestamp": "{% $fromMillis($toMillis($exists($states.input.scheduled_at) ? $states.input.scheduled_at : $states.context.Execution.StartTime) + 5400000) %}",
+              "Next": "BT0003-run-1"
+            }
+          }
+        }
+      ],
+      "Next": "After-import"
+    },
+    "After-import": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "check-inventory",
+          "States": {
+            "BT0004-run-1": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 1320,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0004",
+                        "--timeout-minutes",
+                        "20"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0004-error-1"
+                }
+              ],
+              "Next": "BT0004-classify-1"
+            },
+            "BT0004-error-1": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0004-classify-1"
+            },
+            "BT0004-classify-1": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0004-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0004-warn"
+                }
+              ],
+              "Default": "BT0004-abnormal"
+            },
+            "BT0004-ok": {
+              "Type": "Pass",
+              "Output": {
+                "job": "BT0004",
+                "code": 0
+              },
+              "End": true
+            },
+            "BT0004-warn": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0004\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 1,
+                "job": "BT0004"
+              },
+              "End": true
+            },
+            "BT0004-abnormal": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0004\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 9,
+                "job": "BT0004"
+              },
+              "End": true
+            },
+            "check-inventory": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input[1].code=0 or $states.input[1].code=1 %}",
+                  "Next": "BT0004-run-1"
+                }
+              ],
+              "Default": "skip"
+            },
+            "skip": {
+              "Type": "Succeed"
+            }
+          }
+        },
+        {
+          "StartAt": "BT0005-run-1",
+          "States": {
+            "BT0005-run-1": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 3420,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0005",
+                        "--timeout-minutes",
+                        "55"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0005-error-1"
+                }
+              ],
+              "Next": "BT0005-classify-1"
+            },
+            "BT0005-error-1": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0005-classify-1"
+            },
+            "BT0005-classify-1": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0005-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0005-warn"
+                }
+              ],
+              "Default": "BT0005-retry"
+            },
+            "BT0005-run-2": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "TimeoutSeconds": 3420,
+              "Arguments": {
+                "Cluster": "${cluster_arn}",
+                "TaskDefinition": "${batch_task}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${subnets_json},
+                    "SecurityGroups": [
+                      "${batch_sg}"
+                    ],
+                    "AssignPublicIp": "DISABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "batch",
+                      "Command": [
+                        "--batch-id",
+                        "BT0005",
+                        "--timeout-minutes",
+                        "55"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Output": {
+                "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "AmazonECS.Unknown"
+                  ],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 1
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": [
+                    "States.ALL"
+                  ],
+                  "Output": "{% $states.errorOutput %}",
+                  "Next": "BT0005-error-2"
+                }
+              ],
+              "Next": "BT0005-classify-2"
+            },
+            "BT0005-error-2": {
+              "Type": "Pass",
+              "Output": {
+                "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+              },
+              "Next": "BT0005-classify-2"
+            },
+            "BT0005-classify-2": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Condition": "{% $states.input.code=0 %}",
+                  "Next": "BT0005-ok"
+                },
+                {
+                  "Condition": "{% $states.input.code=1 %}",
+                  "Next": "BT0005-warn"
+                }
+              ],
+              "Default": "BT0005-abnormal"
+            },
+            "BT0005-retry": {
+              "Type": "Wait",
+              "Seconds": 300,
+              "Next": "BT0005-run-2"
+            },
+            "BT0005-ok": {
+              "Type": "Pass",
+              "Output": {
+                "job": "BT0005",
+                "code": 0
+              },
+              "End": true
+            },
+            "BT0005-warn": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0005\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 1,
+                "job": "BT0005"
+              },
+              "End": true
+            },
+            "BT0005-abnormal": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Arguments": {
+                "TopicArn": "${alert_topic}",
+                "Message": "{% $string({\"job\":\"BT0005\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+              },
+              "Output": {
+                "code": 9,
+                "job": "BT0005"
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "End": true
+    }
+  }
+}

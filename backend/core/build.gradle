@@ -65,3 +65,15 @@ tasks.register('dbTest', Test) {
     classpath = sourceSets.dbTest.runtimeClasspath
     shouldRunAfter tasks.named('test')
 }
+
+// Self-contained directory for the dedicated migration container (no Gradle at runtime).
+tasks.register('migrationDistribution', Sync) {
+    dependsOn tasks.named('migrationClasses')
+    into layout.buildDirectory.dir('migration-distribution')
+    from(sourceSets.migration.output) {
+        into 'classes'
+    }
+    from(configurations.migrationRuntimeClasspath) {
+        into 'lib'
+    }
+}

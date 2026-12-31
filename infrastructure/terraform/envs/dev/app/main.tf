@@ -1,0 +1,43 @@
+module "app" {
+  enable_api_database           = var.enable_api_database
+  screen_maintenance_secret_arn = var.screen_maintenance_secret_arn
+  runtime_db_secret_arns        = try(data.terraform_remote_state.base.outputs.runtime_db_secret_arns, {})
+  enable_operator_control       = var.enable_operator_control
+  enable_work_exec              = var.enable_work_exec
+  enable_security_events        = var.enable_security_events
+  synthetics                    = var.synthetics
+  enable_business_metrics       = var.enable_business_metrics
+  login_failure_threshold       = var.login_failure_threshold
+  browser_error_threshold       = var.browser_error_threshold
+  data_key_arn                  = data.terraform_remote_state.base.outputs.keys.data
+  enable_accounting_approval    = var.enable_accounting_approval
+  enable_job_watch              = var.enable_job_watch
+  test_job_deadlines            = var.test_job_deadlines
+  enable_edge_s3_logs           = var.enable_edge_s3_logs
+  enable_guardduty_alerts       = var.enable_guardduty_alerts
+  vpn_id                        = try(data.terraform_remote_state.base.outputs.vpn_id, null)
+  enable_job_schedules          = var.enable_job_schedules
+  test_job_cron                 = var.test_job_cron
+  publish_dns                   = var.publish_dns
+  enable_shutdown_schedule      = var.enable_shutdown_schedule
+  database_cluster_identifier   = "ec-${local.environment}"
+  alert_emails                  = var.alert_emails
+  providers                     = { aws = aws, aws.global = aws.global, aws.singapore = aws.singapore }
+  public_zone_id                = var.public_zone_id
+  account_id                    = var.account_id
+  bucket_names                  = data.terraform_remote_state.data.outputs.bucket_names
+  viewer_cidrs                  = var.viewer_cidrs
+  webhook_cidrs                 = var.webhook_cidrs
+  waf_block                     = var.waf_block
+  source                        = "../../_shared/app"
+  environment                   = local.environment
+  config                        = local.config
+  network                       = data.terraform_remote_state.base.outputs.network
+  endpoints                     = data.terraform_remote_state.data.outputs.endpoints
+  hosts                         = var.hosts
+  office_cidrs                  = var.office_cidrs
+  images                        = var.images
+  execution_role_arns           = data.terraform_remote_state.base.outputs.execution_role_arns
+  task_role_arns                = data.terraform_remote_state.base.outputs.task_role_arns
+  secret_arns                   = var.secret_arns
+}

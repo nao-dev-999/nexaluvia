@@ -1,0 +1,72 @@
+name: Terraform CI
+on:
+  pull_request:
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/terraform-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/terraform-ci.yml'
+permissions:
+  contents: read
+jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infrastructure/terraform
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive -diff
+      - run: python3 modules/stepfunctions/jobs/generate.py --check
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, test, stg, prod]
+        layer: [base, data, app]
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/envs/${{ matrix.environment }}/${{ matrix.layer }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+  iac-scan:
+    # Pin reviewed ARM64/AMD64-compatible tool images in repository variables.
+    if: vars.TERRAFORM_IAC_SCAN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: TFLint and Trivy
+        env:
+          TFLINT_IMAGE: ${{ vars.TFLINT_IMAGE }}
+          TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
+        run: |
+          set -euo pipefail
+          for image in "$TFLINT_IMAGE" "$TRIVY_IMAGE"; do
+            [[ "$image" =~ ^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$ ]] || exit 1
+          done
+          docker run --rm --mount "type=bind,src=$PWD/infrastructure/terraform,dst=/iac,readonly" \
+            -w /iac "$TFLINT_IMAGE" --recursive
+          docker run --rm --mount "type=bind,src=$PWD/infrastructure/terraform,dst=/iac,readonly" \
+            "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 /iac

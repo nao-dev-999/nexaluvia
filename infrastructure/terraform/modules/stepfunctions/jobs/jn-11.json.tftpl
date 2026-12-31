@@ -1,0 +1,117 @@
+{
+  "QueryLanguage": "JSONata",
+  "TimeoutSeconds": 2400,
+  "StartAt": "BT0008-run-1",
+  "States": {
+    "BT0008-run-1": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "TimeoutSeconds": 600,
+      "Arguments": {
+        "Cluster": "${cluster_arn}",
+        "TaskDefinition": "${batch_task}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${subnets_json},
+            "SecurityGroups": [
+              "${batch_sg}"
+            ],
+            "AssignPublicIp": "DISABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "batch",
+              "Command": [
+                "--batch-id",
+                "BT0008",
+                "--timeout-minutes",
+                "8"
+              ]
+            }
+          ]
+        }
+      },
+      "Output": {
+        "code": "{% ($c := $states.result.Containers[Name=\"batch\"].ExitCode; $d := $states.result.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "AmazonECS.Unknown"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 2,
+          "BackoffRate": 1
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Output": "{% $states.errorOutput %}",
+          "Next": "BT0008-error-1"
+        }
+      ],
+      "Next": "BT0008-classify-1"
+    },
+    "BT0008-error-1": {
+      "Type": "Pass",
+      "Output": {
+        "code": "{% ($raw := $states.input.Cause; $v := $exists($raw) and $type($raw)=\"string\" and $substring($trim($raw),0,1)=\"{\" ? $parse($raw) : {}; $c := $v.Containers[Name=\"batch\"].ExitCode; $d := $v.Tasks.Containers[Name=\"batch\"].ExitCode; $exists($c) ? $c : ($exists($d) ? $d : 9)) %}"
+      },
+      "Next": "BT0008-classify-1"
+    },
+    "BT0008-classify-1": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $states.input.code=0 %}",
+          "Next": "BT0008-ok"
+        },
+        {
+          "Condition": "{% $states.input.code=1 %}",
+          "Next": "BT0008-warn"
+        }
+      ],
+      "Default": "BT0008-abnormal"
+    },
+    "BT0008-ok": {
+      "Type": "Pass",
+      "Output": {
+        "job": "BT0008",
+        "code": 0
+      },
+      "End": true
+    },
+    "BT0008-warn": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "${alert_topic}",
+        "Message": "{% $string({\"job\":\"BT0008\",\"exitCode\":1,\"execution\":$states.context.Execution.Id}) %}"
+      },
+      "Output": {
+        "code": 1,
+        "job": "BT0008"
+      },
+      "End": true
+    },
+    "BT0008-abnormal": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "${alert_topic}",
+        "Message": "{% $string({\"job\":\"BT0008\",\"exitCode\":9,\"execution\":$states.context.Execution.Id}) %}"
+      },
+      "Output": {
+        "code": 9,
+        "job": "BT0008"
+      },
+      "End": true
+    }
+  }
+}

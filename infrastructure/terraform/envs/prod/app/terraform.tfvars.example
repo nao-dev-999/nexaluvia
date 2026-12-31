@@ -1,0 +1,27 @@
+# Copy to terraform.tfvars (git ignored); replace all example inputs before plan.
+account_id     = "REPLACE_WITH_ACCOUNT_ID"
+state_bucket   = "REPLACE_WITH_PROD_STATE_BUCKET"
+public_zone_id = "REPLACE_WITH_HOSTED_ZONE_ID"
+office_cidrs   = ["192.0.2.10/32"]
+
+hosts = {
+  www   = "www.example.invalid"
+  admin = "admin.example.invalid"
+  api   = "api.example.invalid"
+}
+
+# Replace with actual digest-pinned ECR images, including migration and batch when needed.
+images = {
+  www   = "REPLACE_WITH_WWW_IMAGE"
+  admin = "REPLACE_WITH_ADMIN_IMAGE"
+  api   = "REPLACE_WITH_API_IMAGE"
+}
+
+# Environment sizing (review before changing).
+deletion_protection = true
+task_count          = 2
+www_cpu             = 1024
+api_cpu             = 2048
+www_max             = 6
+api_max             = 10
+shutdown            = false

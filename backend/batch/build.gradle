@@ -9,5 +9,10 @@ dependencies {
     implementation platform('software.amazon.awssdk:bom:2.61.8')
     implementation 'software.amazon.awssdk:auth'
     implementation 'software.amazon.awssdk:http-auth-aws'
+    implementation 'software.amazon.awssdk:cloudwatchlogs'
+    implementation 'software.amazon.awssdk:s3'
+    implementation 'software.amazon.awssdk:secretsmanager'
+    implementation 'tools.jackson.core:jackson-databind'
     implementation 'org.springframework.boot:spring-boot-starter-batch'
+    runtimeOnly 'org.postgresql:postgresql'
 }

@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (git ignored); replace all example inputs before plan.
+account_id    = "REPLACE_WITH_ACCOUNT_ID"
+state_bucket  = "REPLACE_WITH_DEV_STATE_BUCKET"
+bucket_prefix = "REPLACE_WITH_BUCKET_PREFIX"
+office_cidrs  = ["192.0.2.10/32"]
+
+# Environment sizing (review before changing).
+cidr      = "10.30.0.0/16"
+nat_count = 1

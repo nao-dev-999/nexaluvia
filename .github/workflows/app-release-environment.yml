@@ -1,0 +1,62 @@
+name: App release environment
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      candidate_run_id:
+        type: string
+        required: true
+      operation:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  release:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.APP_RELEASE_ENABLED == 'true' &&
+      contains(fromJSON('["test","stg","prod"]'), inputs.environment) &&
+      contains(fromJSON('["deploy","rollback"]'), inputs.operation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    # Configure main-only deployment branches. prod-app-release must require an independent reviewer.
+    environment: ${{ inputs.environment }}-app-release
+    concurrency:
+      group: terraform-${{ inputs.environment }}-app
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Verify protected environment settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: ${{ inputs.environment }}-app-release
+        run: bash .github/scripts/check-release-environment.sh
+      - name: Verify original release manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          RELEASE_SOURCE_ACCOUNT: ${{ vars.RELEASE_SOURCE_ACCOUNT }}
+          REQUIRE_COMPLETE: 'true'
+        run: bash .github/scripts/load-release-manifest.sh
+      - name: Apply image-only release
+        env:
+          RELEASE_SOURCE_ACCOUNT: ${{ vars.RELEASE_SOURCE_ACCOUNT }}
+          APP_RELEASE_ROLE_ARN: ${{ vars.APP_RELEASE_ROLE_ARN }}
+          SKOPEO_IMAGE: ${{ vars.SKOPEO_IMAGE }}
+          TFVARS_JSON: ${{ secrets.TFVARS_APP }}
+          RELEASE_ENVIRONMENT: ${{ inputs.environment }}
+          RELEASE_OPERATION: ${{ inputs.operation }}
+        run: python3 .github/scripts/deploy_release.py "$RELEASE_ENVIRONMENT" "$RELEASE_OPERATION"

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { admit, COOKIE_OPTIONS, isExcluded, isVisitId, newVisitId, VISIT_COOKIE, VISIT_HEADER } from "./src/admission/gate.ts";
-import { admissionStore } from "./src/admission/redis-store.ts";
+import { admissionStore, isScreenMaintenanceEnabled } from "./src/admission/redis-store.ts";
 import { createNotice } from "./src/admission/notice.ts";
 
 export async function proxy(request: NextRequest) {
@@ -9,6 +9,11 @@ export async function proxy(request: NextRequest) {
   headers.delete(VISIT_HEADER);
   if (isExcluded(request.nextUrl.pathname)) {
     return NextResponse.next({ request: { headers } });
+  }
+
+  if (await isScreenMaintenanceEnabled()) {
+    const notice = createNotice(request.method, request.headers.get("accept"), true);
+    return new NextResponse(notice.body, { status: notice.status, headers: notice.headers });
   }
 
   const visits = request.cookies.getAll(VISIT_COOKIE);
