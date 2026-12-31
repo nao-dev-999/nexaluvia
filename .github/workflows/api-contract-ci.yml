@@ -32,7 +32,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP/oasdiff" oasdiff
       - name: Validate OpenAPI
         run: |
-          "$RUNNER_TEMP/oasdiff/oasdiff" validate backend/openapi/openapi.json \
+          "$RUNNER_TEMP/oasdiff/oasdiff" validate backend/openapi/openapi.yaml \
             --allow-external-refs=false --fail-on ERR
       - name: Verify frontend generated types
         working-directory: frontend/shared
@@ -46,10 +46,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git cat-file -e "${BASE_SHA}^{commit}"
-          if git cat-file -e "${BASE_SHA}:backend/openapi/openapi.json" 2>/dev/null; then
-            git show "${BASE_SHA}:backend/openapi/openapi.json" > "$RUNNER_TEMP/base-openapi.json"
-            "$RUNNER_TEMP/oasdiff/oasdiff" breaking "$RUNNER_TEMP/base-openapi.json" backend/openapi/openapi.json \
-              --allow-external-refs=false --fail-on WARN
+          if git cat-file -e "${BASE_SHA}:backend/openapi/openapi.yaml" 2>/dev/null; then
+            base_contract="$RUNNER_TEMP/base-openapi.yaml"
+            git show "${BASE_SHA}:backend/openapi/openapi.yaml" > "$base_contract"
+          elif git cat-file -e "${BASE_SHA}:backend/openapi/openapi.json" 2>/dev/null; then
+            # Compare against the previous JSON baseline during the YAML migration.
+            base_contract="$RUNNER_TEMP/base-openapi.json"
+            git show "${BASE_SHA}:backend/openapi/openapi.json" > "$base_contract"
           else
             echo "Initial contract baseline: no previous OpenAPI file."
+            exit 0
           fi
+          "$RUNNER_TEMP/oasdiff/oasdiff" breaking "$base_contract" backend/openapi/openapi.yaml \
+            --allow-external-refs=false --fail-on WARN
