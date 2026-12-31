@@ -23,10 +23,7 @@ def validate(event, config):
     if action not in schemas or set(event) != schemas[action]:
         raise ValueError("Unknown action or unexpected fields")
     if action == "scale":
-        limits = config["services"].get(event["service"])
-        count = event["count"]
-        if limits is None or type(count) is not int or not limits[0] <= count <= limits[1]:
-            raise ValueError("Service or count outside approved bounds")
+        validate_scale(event, config)
     elif action == "schedule":
         if event["jobnet"] not in config["schedules"] or type(event["enabled"]) is not bool:
             raise ValueError("Invalid jobnet or state")
@@ -36,6 +33,13 @@ def validate(event, config):
     else:
         validate_retry(event, config)
     return action
+
+
+def validate_scale(event, config):
+    limits = config["services"].get(event["service"])
+    count = event["count"]
+    if limits is None or type(count) is not int or not limits[0] <= count <= limits[1]:
+        raise ValueError("Service or count outside approved bounds")
 
 
 def validate_retry(event, config):

@@ -89,7 +89,7 @@ resource "aws_s3_bucket_ownership_controls" "replica" {
 resource "aws_s3_bucket_policy" "replica" {
   provider   = aws.osaka
   for_each   = aws_s3_bucket.replica
-  bucket     = each.value.id
+  bucket     = aws_s3_bucket.replica[each.key].id
   policy     = data.aws_iam_policy_document.replica[each.key].json
   depends_on = [aws_s3_bucket_public_access_block.replica]
 }
@@ -296,7 +296,7 @@ resource "aws_s3_bucket_object_lock_configuration" "oplogs" {
 
 resource "aws_s3_bucket_policy" "main" {
   for_each   = aws_s3_bucket.main
-  bucket     = each.value.id
+  bucket     = aws_s3_bucket.main[each.key].id
   policy     = data.aws_iam_policy_document.bucket[each.key].json
   depends_on = [aws_s3_bucket_public_access_block.main]
 }
@@ -319,7 +319,7 @@ module "replica_access_logs" {
 
 resource "aws_s3_bucket_logging" "main" {
   for_each      = aws_s3_bucket.main
-  bucket        = each.value.id
+  bucket        = aws_s3_bucket.main[each.key].id
   target_bucket = module.access_logs.bucket_id
   target_prefix = "s3/${each.key}/"
 }
@@ -327,7 +327,7 @@ resource "aws_s3_bucket_logging" "main" {
 resource "aws_s3_bucket_logging" "replica" {
   provider      = aws.osaka
   for_each      = aws_s3_bucket.replica
-  bucket        = each.value.id
+  bucket        = aws_s3_bucket.replica[each.key].id
   target_bucket = module.replica_access_logs[0].bucket_id
   target_prefix = "s3/${each.key}/"
 }
