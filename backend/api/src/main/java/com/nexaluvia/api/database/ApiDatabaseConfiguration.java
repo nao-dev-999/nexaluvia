@@ -4,6 +4,14 @@ import java.time.Duration;
 import java.util.Map;
 import javax.sql.DataSource;
 import com.nexaluvia.core.component.SqlLoggingDataSource;
+import com.nexaluvia.core.component.OperationAuditContext;
+import com.nexaluvia.core.repository.CartRepository;
+import com.nexaluvia.core.repository.CartItemRepository;
+import com.nexaluvia.core.repository.CartCatalogRepository;
+import com.nexaluvia.core.repository.CouponRepository;
+import com.nexaluvia.core.service.cart.CartReadService;
+import com.nexaluvia.core.service.cart.CartMutationService;
+import org.springframework.context.annotation.Import;
 import com.nexaluvia.core.repository.CategoryRepository;
 import com.nexaluvia.core.repository.InventoryRepository;
 import com.nexaluvia.core.repository.PriceRepository;
@@ -39,6 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Profile("database")
 @EnableScheduling
 @EnableTransactionManagement
+@Import(OperationAuditContext.class)
 @EnableJpaRepositories(basePackages = "com.nexaluvia.core.repository")
 class ApiDatabaseConfiguration {
     @Bean(destroyMethod = "close")
@@ -147,6 +156,19 @@ class ApiDatabaseConfiguration {
     @Bean
     ProductSearchFallbackService productSearchFallbackService(@Qualifier("dataSource") DataSource source) {
         return new ProductSearchFallbackService(new ProductSearchFallbackRepository(source), Clock.systemUTC());
+    }
+
+    @Bean
+    CartReadService cartReadService(CartRepository carts, CartCatalogRepository catalog,
+            ProductImageRepository images, PriceRepository prices, InventoryRepository inventories,
+            CouponRepository coupons) {
+        return new CartReadService(carts, catalog, images, prices, inventories, coupons);
+    }
+
+    @Bean
+    CartMutationService cartMutationService(CartRepository carts, CartItemRepository items,
+            CartCatalogRepository catalog, PriceRepository prices) {
+        return new CartMutationService(carts, items, catalog, prices);
     }
 
     @Bean

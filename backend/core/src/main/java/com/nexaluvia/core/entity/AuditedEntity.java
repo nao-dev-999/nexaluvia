@@ -44,6 +44,11 @@ public abstract class AuditedEntity {
     @Column(name = "deleted_by", length = 40)
     private String deletedBy;
 
+    protected void markDeleted(String actor, Instant time) {
+        deletedBy = actor;
+        deletedAt = time;
+    }
+
     public int getVersion() {
         return version;
     }

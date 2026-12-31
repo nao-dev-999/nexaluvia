@@ -441,8 +441,732 @@ paths:
               schema:
                 type: string
               style: simple
+  /v1/cart:
+    get:
+      operationId: AP0008
+      summary: カート取得
+      tags:
+      - cart-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+          description: カート取得結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/cart/items:
+    post:
+      operationId: AP0009
+      summary: カート追加
+      tags:
+      - cart-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartAddRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+          description: カート追加結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Set-Cookie:
+              description: 新規非会員カートの場合のみ。cartId; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax
+              schema:
+                type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1003、E1005
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/cart/items/{id}:
+    patch:
+      operationId: AP0010
+      summary: カート変更
+      tags:
+      - cart-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: カート明細ID。不正なIDまたは所有者が異なる明細はE0004。
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartQuantityRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+          description: カート変更結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1005
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+    delete:
+      operationId: AP0011
+      summary: カート削除
+      tags:
+      - cart-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: カート明細ID。不正なIDまたは所有者が異なる明細はE0004。
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+          description: カート削除結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
 components:
   schemas:
+    CartAddRequest:
+      type: object
+      required:
+      - skuCode
+      - quantity
+      properties:
+        skuCode:
+          type: string
+          maxLength: 20
+          minLength: 1
+          pattern: ^[A-Za-z0-9-]+$
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+    CartQuantityRequest:
+      type: object
+      required:
+      - quantity
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+    CartItemResponse:
+      type: object
+      required:
+      - cartItemId
+      - skuCode
+      - name
+      - imageKey
+      - color
+      - size
+      - amount
+      - quantity
+      - available
+      - unavailableCode
+      - isReturnable
+      properties:
+        cartItemId:
+          type: integer
+          format: int64
+          minimum: 1
+        skuCode:
+          type: string
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 120
+        imageKey:
+          type: string
+          maxLength: 255
+          nullable: true
+        color:
+          type: string
+          maxLength: 40
+          nullable: true
+        size:
+          type: string
+          maxLength: 40
+          nullable: true
+        amount:
+          type: integer
+          format: int32
+          minimum: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+        available:
+          type: boolean
+        unavailableCode:
+          type: string
+          nullable: true
+          maxLength: 6
+          enum:
+          - E1003
+          - E1005
+          - E1001
+          - null
+        isReturnable:
+          type: boolean
+    CartResponse:
+      type: object
+      required:
+      - cartId
+      - items
+      - itemTotal
+      - couponDiscount
+      - couponCode
+      - couponErrorCode
+      properties:
+        cartId:
+          type: string
+          format: uuid
+          maxLength: 36
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemResponse'
+        itemTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        couponDiscount:
+          type: integer
+          format: int64
+          minimum: 0
+        couponCode:
+          type: string
+          maxLength: 20
+          nullable: true
+        couponErrorCode:
+          type: string
+          nullable: true
+          maxLength: 6
+          enum:
+          - E3001
+          - E3002
+          - E3003
+          - null
     ApiErrorResponse:
       properties:
         code:

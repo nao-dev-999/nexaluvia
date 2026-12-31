@@ -50,6 +50,23 @@ public final class StructuredApiLog {
         }
     }
 
+    public static void cartRead(int itemCount, long elapsedMs) {
+        try {
+            var record = common("app");
+            record.put("level", "INFO");
+            record.put("logger", "CartController");
+            record.put("message", "カートを取得した");
+            record.put("code", null);
+            record.put("target", null);
+            record.put("error", null);
+            record.put("itemCount", itemCount);
+            record.put("elapsedMs", elapsedMs);
+            emit(LoggerFactory.getLogger(APP_LOGGER), record, false);
+        } catch (RuntimeException ignored) {
+            // Logging must not change the API response.
+        }
+    }
+
     public static void serverError(String logger, String code, Throwable error) {
         try {
             var record = common("app");
