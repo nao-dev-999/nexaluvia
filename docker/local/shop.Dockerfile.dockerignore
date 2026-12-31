@@ -1,0 +1,11 @@
+**
+!frontend/
+!frontend/shop/
+!frontend/shop/package.json
+!frontend/shop/package-lock.json
+!frontend/shop/app/
+!frontend/shop/app/**
+!frontend/shop/src/
+!frontend/shop/src/**
+!frontend/shop/proxy.ts
+!frontend/shop/tsconfig.json

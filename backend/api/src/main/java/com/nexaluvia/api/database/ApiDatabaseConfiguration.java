@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -32,21 +33,45 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableJpaRepositories(basePackages = "com.nexaluvia.core.repository")
 class ApiDatabaseConfiguration {
     @Bean(destroyMethod = "close")
+    @Profile("!local-development")
     SecretsManagerClient databaseSecrets() {
         return SecretsManagerClient.builder().overrideConfiguration(c -> c
                 .apiCallTimeout(Duration.ofSeconds(3)).apiCallAttemptTimeout(Duration.ofSeconds(2))).build();
     }
 
     @Bean(destroyMethod = "close")
+    @Profile("!local-development")
     HikariDataSource writerPool(@Value("${DB_WRITER_URL}") String host, @Value("${DB_SECRET_ID}") String secret,
             @Value("${DB_WRITER_POOL_SIZE:10}") int size, SecretsManagerClient databaseSecrets, JsonMapper mapper) {
         return pool("writer", size, false, new RotatingPostgresDataSource(host, secret, databaseSecrets, mapper));
     }
 
     @Bean(destroyMethod = "close")
+    @Profile("!local-development")
     HikariDataSource readerPool(@Value("${DB_READER_URL}") String host, @Value("${DB_SECRET_ID}") String secret,
             @Value("${DB_READER_POOL_SIZE:5}") int size, SecretsManagerClient databaseSecrets, JsonMapper mapper) {
         return pool("reader", size, true, new RotatingPostgresDataSource(host, secret, databaseSecrets, mapper));
+    }
+
+    @Bean(name = "writerPool", destroyMethod = "close")
+    @Profile("local-development")
+    HikariDataSource localWriterPool(@Value("${LOCAL_DB_PASSWORD}") String password) {
+        return pool("writer", 2, false, localSource(password));
+    }
+
+    @Bean(name = "readerPool", destroyMethod = "close")
+    @Profile("local-development")
+    HikariDataSource localReaderPool(@Value("${LOCAL_DB_PASSWORD}") String password) {
+        return pool("reader", 2, true, localSource(password));
+    }
+
+    static DataSource localSource(String password) {
+        if (password.isBlank()) {
+            throw new IllegalArgumentException("Local database password is required");
+        }
+        // Fixed Compose-only destination; never fall back to AWS credentials or a deployed host.
+        return new DriverManagerDataSource("jdbc:postgresql://postgres:5432/nexaluvia?sslmode=disable",
+                "ec_migration", password);
     }
 
     static HikariDataSource pool(String name, int size, boolean readOnly, DataSource source) {

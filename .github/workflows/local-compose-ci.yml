@@ -1,0 +1,44 @@
+name: Local Compose CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docker/**'
+      - 'backend/**'
+      - 'frontend/shop/**'
+      - '.github/workflows/local-compose-ci.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POSTGRES_PASSWORD: local-ci-only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Validate Compose
+        run: docker compose -f docker/compose-local.yml --profile batch config --quiet
+      - name: Start local services
+        run: |
+          sudo sysctl -w vm.max_map_count=262144
+          docker compose -f docker/compose-local.yml up -d --build
+      - name: Verify implemented endpoints
+        run: |
+          curl --fail --retry 45 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/health
+          curl --fail --retry 45 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/v1/categories | jq -e '.items == []'
+          curl --fail --retry 45 --retry-connrefused --retry-delay 2 http://127.0.0.1:9200/_cluster/health
+          docker compose -f docker/compose-local.yml exec -T redis redis-cli ping | grep -qx PONG
+      - name: Verify local log archive
+        run: |
+          docker compose -f docker/compose-local.yml run --rm --build batch --batch-id BT0018
+          docker compose -f docker/compose-local.yml exec -T localstack awslocal s3 ls s3://nexaluvia-local-logs --recursive --region ap-northeast-1 | grep 'logs.jsonl.gz'
+      - name: Diagnostics
+        if: failure()
+        run: docker compose -f docker/compose-local.yml logs --no-color
+      - name: Cleanup
+        if: always()
+        run: docker compose -f docker/compose-local.yml down -v

@@ -38,3 +38,7 @@
 ## 開発ルール
 
 詳細は[AGENTS.md](AGENTS.md) を参照してください。設計書原本は別途管理します。
+
+## Local development
+
+- [ローカル開発環境 / Docker Compose](docs/local-development.md)
