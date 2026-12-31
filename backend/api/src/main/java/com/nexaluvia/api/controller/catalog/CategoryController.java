@@ -1,10 +1,6 @@
 package com.nexaluvia.api.controller.catalog;
 
 import com.nexaluvia.api.security.SessionPrincipal;
-import com.nexaluvia.api.filter.ClientIpAddress;
-import com.nexaluvia.core.exception.BusinessException;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Collections;
 import com.nexaluvia.api.service.catalog.CategoryReadService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
@@ -24,11 +20,7 @@ public class CategoryController {
     }
 
     @GetMapping("/v1/categories")
-    public ResponseEntity<CategoryListResponse> findCategories(Authentication authentication, HttpServletRequest request) {
-        var clientIps = Collections.list(request.getHeaders("X-Client-Ip"));
-        if (clientIps.size() != 1 || ClientIpAddress.parse(clientIps.getFirst()) == null) {
-            throw new BusinessException("E0007");
-        }
+    public ResponseEntity<CategoryListResponse> findCategories(Authentication authentication) {
         boolean administrator = authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof SessionPrincipal principal
                 && principal.administrator();
