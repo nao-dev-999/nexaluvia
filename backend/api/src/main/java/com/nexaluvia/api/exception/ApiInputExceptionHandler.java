@@ -48,6 +48,12 @@ import com.nexaluvia.api.filter.RequestTracingFilter;
 @RestControllerAdvice
 public class ApiInputExceptionHandler {
 
+    @ExceptionHandler(ApiValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAggregatedValidation(
+            ApiValidationException exception, HttpServletRequest request) {
+        return response(request, ApiErrorCode.INVALID_REQUEST, exception.fields());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {

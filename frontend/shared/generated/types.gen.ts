@@ -29,6 +29,47 @@ export type FieldViolation = {
     name: string;
 };
 
+export type ProductSearchResponse = {
+    items: Array<ProductSearchItem>;
+    colorOptions: Array<string>;
+    sizeOptions: Array<string>;
+    total: number;
+    page: number;
+};
+
+export type ProductSearchItem = {
+    productId: number;
+    name: string;
+    amount: number;
+    hasPriceRange: boolean;
+    imageKey: string | null;
+    available: boolean;
+};
+
+export type ProductDetailResponse = {
+    productId: number;
+    name: string;
+    description: string | null;
+    maxQty: number;
+    isReturnable: boolean;
+    images: Array<ProductDetailImage>;
+    skus: Array<ProductDetailSku>;
+};
+
+export type ProductDetailImage = {
+    imageKey: string;
+    altText: string | null;
+};
+
+export type ProductDetailSku = {
+    skuCode: string;
+    color: string | null;
+    size: string | null;
+    amount: number;
+    regularAmount: number | null;
+    available: boolean;
+};
+
 export type Ap0003Data = {
     body?: never;
     headers: {
@@ -65,3 +106,107 @@ export type Ap0003Responses = {
 };
 
 export type Ap0003Response = Ap0003Responses[keyof Ap0003Responses];
+
+export type Ap0001Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: {
+        keyword?: string;
+        categoryId?: number;
+        priceMin?: number;
+        /**
+         * priceMin以上
+         */
+        priceMax?: number;
+        colors?: Array<string>;
+        sizes?: Array<string>;
+        inStock?: boolean;
+        sort?: 'recommend' | 'new' | 'priceAsc' | 'priceDesc';
+        /**
+         * 上限 min(500, floor(10000/size))。超過時は上限に丸める。
+         */
+        page?: number;
+        size?: number;
+    };
+    url: '/v1/products';
+};
+
+export type Ap0001Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0001Error = Ap0001Errors[keyof Ap0001Errors];
+
+export type Ap0001Responses = {
+    /**
+     * 商品検索結果
+     */
+    200: ProductSearchResponse;
+};
+
+export type Ap0001Response = Ap0001Responses[keyof Ap0001Responses];
+
+export type Ap0002Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path: {
+        /**
+         * 不正なIDまたは存在しない商品はE0004（404）
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/v1/products/{id}';
+};
+
+export type Ap0002Errors = {
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0002Error = Ap0002Errors[keyof Ap0002Errors];
+
+export type Ap0002Responses = {
+    /**
+     * 商品詳細
+     */
+    200: ProductDetailResponse;
+};
+
+export type Ap0002Response = Ap0002Responses[keyof Ap0002Responses];

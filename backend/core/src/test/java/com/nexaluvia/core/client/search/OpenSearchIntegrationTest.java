@@ -48,6 +48,17 @@ class OpenSearchIntegrationTest {
             client.switchAlias(Optional.empty(), first);
             assertMatches(transport, "{\"query\":{\"match\":{\"name\":\"シャツ\"}}}");
             assertMatches(transport, "{\"query\":{\"match\":{\"productCode\":\"abc123\"}}}");
+            var search = new OpenSearchProductClient(transport);
+            var criteria = new ProductSearchCriteria(List.of("綿", "シャツ"), 1L, null, null,
+                    List.of("白"), List.of("M"), true, ProductSearchCriteria.Sort.RECOMMEND, 1, 20);
+            var result = search.search(criteria);
+            assertEquals(List.of(1L), result.ids());
+            assertEquals(1L, result.total());
+            assertEquals(List.of("白"), result.colors());
+            var filtered = search.search(new ProductSearchCriteria(List.of("シャツ"), 1L, null, null,
+                    List.of("黒"), List.of(), false, ProductSearchCriteria.Sort.NEW, 1, 20));
+            assertEquals(0L, filtered.total());
+            assertEquals(List.of("白"), filtered.colors());
             client.create(second);
             client.write(second, List.of(product));
             assertEquals(1L, client.refreshCount(second));

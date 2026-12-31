@@ -114,6 +114,333 @@ paths:
       summary: カテゴリ取得
       tags:
       - category-controller
+  /v1/products:
+    get:
+      operationId: AP0001
+      summary: 商品検索
+      tags:
+      - product-controller
+      parameters:
+      - &id001
+        in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - &id002
+        in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - &id003
+        in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - &id004
+        in: cookie
+        name: adminSessionId
+        schema:
+          maxLength: 64
+          type: string
+      - name: keyword
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: categoryId
+        in: query
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - name: priceMin
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999999
+      - name: priceMax
+        in: query
+        description: priceMin以上
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999999
+      - name: colors
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+      - name: sizes
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+      - name: inStock
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: sort
+        in: query
+        schema:
+          type: string
+          maxLength: 10
+          enum:
+          - recommend
+          - new
+          - priceAsc
+          - priceDesc
+          default: recommend
+      - name: page
+        in: query
+        description: 上限 min(500, floor(10000/size))。超過時は上限に丸める。
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          default: 1
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSearchResponse'
+          description: 商品検索結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            Retry-After:
+              description: メンテナンス時
+              schema:
+                type: integer
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/products/{id}:
+    get:
+      operationId: AP0002
+      summary: 商品詳細取得
+      tags:
+      - product-controller
+      parameters:
+      - *id001
+      - *id002
+      - *id003
+      - *id004
+      - name: id
+        in: path
+        required: true
+        description: 不正なIDまたは存在しない商品はE0004（404）
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailResponse'
+          description: 商品詳細
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                example: no-store
+                type: string
+              style: simple
+            Retry-After:
+              description: メンテナンス時
+              schema:
+                type: integer
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
 components:
   schemas:
     ApiErrorResponse:
@@ -181,3 +508,150 @@ components:
       - code
       - name
       type: object
+    ProductSearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSearchItem'
+        colorOptions:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 50
+        sizeOptions:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 50
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+      required:
+      - items
+      - colorOptions
+      - sizeOptions
+      - total
+      - page
+    ProductSearchItem:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          maxLength: 120
+        amount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999999
+        hasPriceRange:
+          type: boolean
+        imageKey:
+          type: string
+          maxLength: 255
+          nullable: true
+        available:
+          type: boolean
+      required:
+      - productId
+      - name
+      - amount
+      - hasPriceRange
+      - imageKey
+      - available
+    ProductDetailResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+        maxQty:
+          type: integer
+          format: int32
+          minimum: 1
+        isReturnable:
+          type: boolean
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDetailImage'
+        skus:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDetailSku'
+      required:
+      - productId
+      - name
+      - description
+      - maxQty
+      - isReturnable
+      - images
+      - skus
+    ProductDetailImage:
+      type: object
+      properties:
+        imageKey:
+          type: string
+          maxLength: 255
+        altText:
+          type: string
+          maxLength: 120
+          nullable: true
+      required:
+      - imageKey
+      - altText
+    ProductDetailSku:
+      type: object
+      properties:
+        skuCode:
+          type: string
+          maxLength: 20
+        color:
+          type: string
+          maxLength: 40
+          nullable: true
+        size:
+          type: string
+          maxLength: 40
+          nullable: true
+        amount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999999
+        regularAmount:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 0
+          maximum: 9999999
+        available:
+          type: boolean
+      required:
+      - skuCode
+      - color
+      - size
+      - amount
+      - regularAmount
+      - available
