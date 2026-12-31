@@ -143,11 +143,65 @@ variable "account_id" {
   }
 }
 
-variable "load_test" {
-  type    = bool
-  default = false
-}
-
 variable "state_bucket" {
   type = string
+}
+
+variable "deletion_protection" {
+  type     = bool
+  nullable = false
+  validation {
+    condition     = var.deletion_protection
+    error_message = "Invalid deletion_protection for this environment."
+  }
+}
+
+variable "task_count" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = var.task_count >= 1 && floor(var.task_count) == var.task_count
+    error_message = "Invalid task_count for this environment."
+  }
+}
+
+variable "www_cpu" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = contains([512, 1024, 2048, 4096], var.www_cpu)
+    error_message = "Invalid www_cpu for this environment."
+  }
+}
+
+variable "api_cpu" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = contains([512, 1024, 2048, 4096], var.api_cpu)
+    error_message = "Invalid api_cpu for this environment."
+  }
+}
+
+variable "www_max" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = var.www_max >= var.task_count && floor(var.www_max) == var.www_max
+    error_message = "Invalid www_max for this environment."
+  }
+}
+
+variable "api_max" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = var.api_max >= var.task_count && floor(var.api_max) == var.api_max
+    error_message = "Invalid api_max for this environment."
+  }
+}
+
+variable "shutdown" {
+  type     = bool
+  nullable = false
 }

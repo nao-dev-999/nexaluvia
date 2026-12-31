@@ -6,8 +6,8 @@ module "network" {
   bucket_prefix      = var.bucket_prefix
   source             = "../../_shared/network"
   environment        = local.environment
-  cidr               = module.profile.config.cidr
-  nat_count          = module.profile.config.nat_count
+  cidr               = var.cidr
+  nat_count          = var.nat_count
   office_cidrs       = var.office_cidrs
   sftp_cidrs         = var.sftp_cidrs
   cloudfront_sg_id   = var.cloudfront_sg_id

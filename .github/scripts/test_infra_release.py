@@ -1,5 +1,11 @@
+import base64
+import hashlib
+import os
+from pathlib import Path
+import tempfile
 import unittest
-from infra_release import plan_review, validate_scope
+from unittest.mock import Mock, patch
+from infra_release import PlanTarget, apply_plan, plan_review, validate_scope
 
 
 class InfraPlanTest(unittest.TestCase):
@@ -24,6 +30,35 @@ class InfraPlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_scope("prod", "app", "123456789012", "state-bucket", "plan-bucket",
                            "arn:aws:kms:ap-northeast-1:000000000000:key/abc-def")
+
+
+    def test_apply_requires_matching_scope_before_download(self):
+        target = PlanTarget("123456789012", "state", "plans", "kms", "infra/prod/app/sha/1/", "expected")
+        with patch.dict(os.environ, {"PLAN_SCOPE": "other"}), patch("infra_release.aws") as aws:
+            with self.assertRaises(ValueError):
+                apply_plan(Mock(), Path("saved.plan"), target)
+            aws.assert_not_called()
+
+    def test_apply_checks_exact_saved_plan_before_mutation(self):
+        data = b"verified plan bytes"
+        digest = hashlib.sha256(data).digest()
+        target = PlanTarget("123456789012", "state", "plans", "kms", "infra/prod/app/sha/1/", "expected")
+        env = {"PLAN_SCOPE": "expected", "PLAN_OBJECT_KEY": target.prefix + "1/saved.plan",
+               "PLAN_VERSION": "version", "PLAN_DIGEST": digest.hex()}
+        response = {"VersionId": "version", "ServerSideEncryption": "aws:kms",
+                    "SSEKMSKeyId": "kms", "ChecksumSHA256": base64.b64encode(digest).decode()}
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, env):
+            path = Path(directory) / "saved.plan"
+            path.write_bytes(data)
+            terraform = Mock()
+            with patch("infra_release.aws", return_value=response):
+                apply_plan(terraform, path, target)
+            terraform.tf.assert_called_once_with("apply", "-input=false", "-lock-timeout=5m", str(path))
+            terraform.reset_mock()
+            with patch("infra_release.aws", return_value=response | {"VersionId": "wrong"}):
+                with self.assertRaises(ValueError):
+                    apply_plan(terraform, path, target)
+            terraform.tf.assert_not_called()
 
 
 if __name__ == "__main__":

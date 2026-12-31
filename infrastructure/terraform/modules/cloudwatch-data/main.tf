@@ -27,3 +27,23 @@ resource "aws_cloudwatch_log_group" "rotation" {
   retention_in_days = 14
   kms_key_id        = var.key_arn
 }
+
+resource "aws_cloudwatch_log_group" "search_audit" {
+  name              = "/ec/${var.environment}/opensearch/audit"
+  retention_in_days = 365
+  kms_key_id        = var.key_arn
+}
+
+resource "aws_cloudwatch_log_resource_policy" "search_audit" {
+  policy_name = "${var.local_name}-search-audit"
+  policy_document = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "es.amazonaws.com" }
+      Action    = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource  = "${aws_cloudwatch_log_group.search_audit.arn}:*"
+      Condition = { StringEquals = { "aws:SourceAccount" = var.account_id }, ArnEquals = { "aws:SourceArn" = "arn:aws:es:ap-northeast-1:${var.account_id}:domain/${var.local_name}" } }
+    }]
+  })
+}

@@ -46,6 +46,7 @@ application-local.properties
 *.tfstate
 *.tfstate.*
 *.tfplan
+backend.hcl
 *.tfvars
 *.tfvars.json
 !*.tfvars.example

@@ -18,10 +18,6 @@ output "aws_iam_role_rotation" {
   value = { for k, v in aws_iam_role.rotation : k => { arn = v.arn } }
 }
 
-output "data_aws_iam_policy_document_bucket" {
-  value = { for k, v in data.aws_iam_policy_document.bucket : k => { json = v.json } }
-}
-
 output "ready_aws_iam_role_policy_malware" {
   value      = [for v in aws_iam_role_policy.malware : v.id]
   depends_on = [aws_iam_role_policy.malware]

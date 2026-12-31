@@ -8,7 +8,7 @@ module "data" {
   distribution_arn          = var.distribution_arn
   source                    = "../../_shared/data"
   environment               = local.environment
-  config                    = module.profile.config
+  config                    = local.config
   network                   = data.terraform_remote_state.base.outputs.network
   key_arn                   = data.terraform_remote_state.base.outputs.keys.data
   account_id                = var.account_id
@@ -16,5 +16,6 @@ module "data" {
   aurora_engine_version     = var.aurora_engine_version
   final_snapshot_identifier = var.final_snapshot_identifier
   cache_user_group_id       = var.cache_user_group_id
+  search_master_user_arn    = var.search_master_user_arn
   search_role_arns          = [for k in ["api", "batch"] : data.terraform_remote_state.base.outputs.task_role_arns[k]]
 }

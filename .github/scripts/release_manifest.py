@@ -7,7 +7,7 @@ CANDIDATE_SERVICES = frozenset(("api", "batch", "migration", "www"))
 REQUIRED_RELEASE = CANDIDATE_SERVICES | {"admin"}
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-ACCOUNT = re.compile(r"[0-9]{12}")
+ACCOUNT = re.compile(r"\d{12}", re.ASCII)
 
 
 def manifest(commit, account, images, complete=False):

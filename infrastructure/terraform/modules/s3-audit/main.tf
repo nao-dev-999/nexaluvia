@@ -63,3 +63,16 @@ resource "aws_s3_account_public_access_block" "main" {
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
+
+module "access_logs" {
+  source             = "../s3-access-logs"
+  bucket_name        = "ec-${var.account_id}-${var.environment}-audit-tokyo-s3-access"
+  account_id         = var.account_id
+  source_bucket_arns = [aws_s3_bucket.audit.arn]
+}
+
+resource "aws_s3_bucket_logging" "audit" {
+  bucket        = aws_s3_bucket.audit.id
+  target_bucket = module.access_logs.bucket_id
+  target_prefix = "s3/audit/"
+}

@@ -33,6 +33,9 @@ NETS = {
     "11": ("cron(0/10 * * * ? *)", 40),
     "12": ("cron(0/5 * * * ? *)", 35),
 }
+SUBNETS_JSON = "${subnets_json}"
+
+
 def expr(s):
     return "{% " + s + " %}"
 
@@ -208,10 +211,10 @@ def main():
         graph = manual() if n == "90" else net(n)
         check_graph(graph)
         graph = {"QueryLanguage": "JSONata", "TimeoutSeconds": 86400 if n == "90" else NETS[n][1]*60, **graph}
-        artifacts[f"jn-{n}.json.tftpl"] = json.dumps(graph, indent=2, ensure_ascii=False).replace('["__SUBNETS__"]', '${subnets_json}').replace('[\n              "__SUBNETS__"\n            ]', '${subnets_json}')
+        artifacts[f"jn-{n}.json.tftpl"] = json.dumps(graph, indent=2, ensure_ascii=False).replace('["__SUBNETS__"]', SUBNETS_JSON).replace('[\n              "__SUBNETS__"\n            ]', SUBNETS_JSON)
         # JSON indentation differs by nesting; replace the single marker array.
         import re
-        artifacts[f"jn-{n}.json.tftpl"] = re.sub(r'\[\s*"__SUBNETS__"\s*\]', '${subnets_json}', artifacts[f"jn-{n}.json.tftpl"]) + "\n"
+        artifacts[f"jn-{n}.json.tftpl"] = re.sub(r'\[\s*"__SUBNETS__"\s*\]', SUBNETS_JSON, artifacts[f"jn-{n}.json.tftpl"]) + "\n"
     artifacts["schedules.json"] = json.dumps({n: v[0] for n, v in NETS.items()}, indent=2) + "\n"
     for name, value in artifacts.items():
         target = HERE / name

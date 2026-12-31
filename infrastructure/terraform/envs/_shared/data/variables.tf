@@ -75,3 +75,12 @@ variable "db_rotation" {
     error_message = "Only approved ec_* accounts and exact Tokyo secret ARNs are allowed; specify the tested psycopg/RDS CA Lambda layer."
   }
 }
+
+variable "search_master_user_arn" {
+  type        = string
+  description = "Dedicated same-account IAM role for OpenSearch security administration."
+  validation {
+    condition     = can(regex("^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$", var.search_master_user_arn))
+    error_message = "Provide an existing IAM role ARN for the OpenSearch security administrator."
+  }
+}

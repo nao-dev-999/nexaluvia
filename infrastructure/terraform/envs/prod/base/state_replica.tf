@@ -111,3 +111,20 @@ resource "aws_s3_bucket_replication_configuration" "state" {
   }
   depends_on = [aws_iam_role_policy.state_replica, aws_s3_bucket_versioning.state_replica, aws_s3_bucket_server_side_encryption_configuration.state_replica]
 }
+
+module "state_access_logs" {
+  source             = "../../../modules/s3-access-logs"
+  count              = var.enable_state_replication ? 1 : 0
+  bucket_name        = "ec-${var.account_id}-prod-state-osaka-s3-access"
+  account_id         = var.account_id
+  source_bucket_arns = [aws_s3_bucket.state_replica[0].arn]
+  providers          = { aws = aws.osaka }
+}
+
+resource "aws_s3_bucket_logging" "state_replica" {
+  provider      = aws.osaka
+  count         = var.enable_state_replication ? 1 : 0
+  bucket        = aws_s3_bucket.state_replica[0].id
+  target_bucket = module.state_access_logs[0].bucket_id
+  target_prefix = "s3/state-replica/"
+}

@@ -1,4 +1,5 @@
 """Save and apply an exact reviewed Terraform plan via private, versioned SSE-KMS storage."""
+from dataclasses import dataclass
 import base64
 import hashlib
 import json
@@ -8,7 +9,7 @@ import re
 import sys
 import tempfile
 
-from deploy_release import assume_role, aws, invoke
+from deploy_release import TF_NONINTERACTIVE, assume_role, aws, invoke
 from release_manifest import ACCOUNT, SHA
 from release_ops import ENVIRONMENTS
 
@@ -52,7 +53,7 @@ class InfraPlan:
         self.root, self.work = root, work
         backend = work / "backend.hcl"
         backend.write_text(f'bucket = "{state_bucket}"\nkey = "{env}/{layer}/terraform.tfstate"\n')
-        self.tf("init", "-input=false", f"-backend-config={backend}")
+        self.tf("init", TF_NONINTERACTIVE, f"-backend-config={backend}")
 
     def tf(self, *args, accepted=(0,)):
         return invoke(["terraform", *args], cwd=self.root, accepted=accepted,
@@ -92,53 +93,76 @@ def run(phase, work):
     path = work / "saved.plan"
     prefix = f"infra/{environment}/{layer}/{sha}/{run_id}/"
     scope = hashlib.sha256(json.dumps([account, state_bucket, bucket, kms, prefix]).encode()).hexdigest()
+    target = PlanTarget(account, state_bucket, bucket, kms, prefix, scope)
     if phase == "plan":
-        cfg = json.loads(os.environ.pop("TFVARS_JSON"))
-        if cfg["account_id"] != account or cfg["state_bucket"] != state_bucket:
-            raise ValueError("Configuration account/backend mismatch")
-        cfg = terraform.preserve_images(cfg, layer)
-        inputs = work / "inputs.json"
-        inputs.write_text(json.dumps(cfg))
-        rc = terraform.tf("plan", "-input=false", "-lock-timeout=5m", "-detailed-exitcode",
-                          f"-var-file={inputs}", f"-out={path}", accepted=(0, 2)).returncode
-        if rc == 0:
-            output(has_changes="false")
-            return
-        changes = plan_review(json.loads(terraform.tf("show", "-json", str(path)).stdout),
-                              os.environ["ALLOW_DESTRUCTIVE"] == "true")
-        key = prefix + attempt + "/saved.plan"
-        digest = hashlib.sha256(path.read_bytes()).digest()
-        checksum = base64.b64encode(digest).decode()
-        result = aws("s3api", "put-object", "--bucket", bucket, "--key", key, "--body", str(path),
-                     "--expected-bucket-owner", account, "--server-side-encryption", "aws:kms",
-                     "--ssekms-key-id", kms, "--checksum-sha256", checksum, "--if-none-match", "*")
-        version = result.get("VersionId")
-        if not version or version == "null" or result.get("ChecksumSHA256") != checksum:
-            raise RuntimeError("Plan bucket must be versioned and verify the checksum")
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-            print("## Terraform plan (resource addresses and actions only)", file=summary)
-            print(f"Commit: `{sha}`; scope: `{environment}/{layer}`", file=summary)
-            for address, action in changes:
-                print(f"- `{address}`: {action}", file=summary)
-            print(f"Exact encrypted plan: `s3://{bucket}/{key}` version `{version}` SHA256 `{digest.hex()}`", file=summary)
-            print("Authorized reviewer: inspect the exact stored plan privately before approval.", file=summary)
-        output(has_changes="true", key=key, version=version, digest=digest.hex(), scope=scope)
+        save_plan(terraform, work, path, target, environment, layer, sha, attempt)
     else:
-        if os.environ["PLAN_SCOPE"] != scope:
-            raise ValueError("Saved plan scope differs from apply environment")
-        key, version, hex_digest = os.environ["PLAN_OBJECT_KEY"], os.environ["PLAN_VERSION"], os.environ["PLAN_DIGEST"]
-        if not re.fullmatch(re.escape(prefix) + r"[0-9]+/saved\.plan", key) or not version or version == "null" or not re.fullmatch(r"[a-f0-9]{64}", hex_digest):
-            raise ValueError("Plan identity mismatch")
-        response = aws("s3api", "get-object", "--bucket", bucket, "--key", key,
-                       "--version-id", version, "--expected-bucket-owner", account,
-                       "--checksum-mode", "ENABLED", str(path))
-        digest = hashlib.sha256(path.read_bytes()).digest()
-        if (response.get("VersionId") != version or response.get("ServerSideEncryption") != "aws:kms"
-                or response.get("SSEKMSKeyId") != kms or response.get("ChecksumSHA256") != base64.b64encode(digest).decode()
-                or digest.hex() != hex_digest):
-            raise ValueError("Saved plan authenticity check failed")
-        # Same commit, backend, provider versions, plan bytes. Stale state is rejected by Terraform.
-        terraform.tf("apply", "-input=false", "-lock-timeout=5m", str(path))
+        apply_plan(terraform, path, target)
+
+
+@dataclass(frozen=True)
+class PlanTarget:
+    account: str
+    state_bucket: str
+    bucket: str
+    kms: str
+    prefix: str
+    scope: str
+
+
+def save_plan(terraform, work, path, target, environment, layer, sha, attempt):
+    account, state_bucket, bucket, kms, prefix, scope = (
+        target.account, target.state_bucket, target.bucket, target.kms, target.prefix, target.scope
+    )
+    cfg = json.loads(os.environ.pop("TFVARS_JSON"))
+    if cfg["account_id"] != account or cfg["state_bucket"] != state_bucket:
+        raise ValueError("Configuration account/backend mismatch")
+    cfg = terraform.preserve_images(cfg, layer)
+    inputs = work / "inputs.json"
+    inputs.write_text(json.dumps(cfg))
+    rc = terraform.tf("plan", TF_NONINTERACTIVE, "-lock-timeout=5m", "-detailed-exitcode",
+                      f"-var-file={inputs}", f"-out={path}", accepted=(0, 2)).returncode
+    if rc == 0:
+        output(has_changes="false")
+        return
+    changes = plan_review(json.loads(terraform.tf("show", "-json", str(path)).stdout),
+                          os.environ["ALLOW_DESTRUCTIVE"] == "true")
+    key = prefix + attempt + "/saved.plan"
+    digest = hashlib.sha256(path.read_bytes()).digest()
+    checksum = base64.b64encode(digest).decode()
+    result = aws("s3api", "put-object", "--bucket", bucket, "--key", key, "--body", str(path),
+                 "--expected-bucket-owner", account, "--server-side-encryption", "aws:kms",
+                 "--ssekms-key-id", kms, "--checksum-sha256", checksum, "--if-none-match", "*")
+    version = result.get("VersionId")
+    if not version or version == "null" or result.get("ChecksumSHA256") != checksum:
+        raise RuntimeError("Plan bucket must be versioned and verify the checksum")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+        print("## Terraform plan (resource addresses and actions only)", file=summary)
+        print(f"Commit: `{sha}`; scope: `{environment}/{layer}`", file=summary)
+        for address, action in changes:
+            print(f"- `{address}`: {action}", file=summary)
+        print(f"Exact encrypted plan: `s3://{bucket}/{key}` version `{version}` SHA256 `{digest.hex()}`", file=summary)
+        print("Authorized reviewer: inspect the exact stored plan privately before approval.", file=summary)
+    output(has_changes="true", key=key, version=version, digest=digest.hex(), scope=scope)
+
+
+def apply_plan(terraform, path, target):
+    account, bucket, kms, prefix, scope = target.account, target.bucket, target.kms, target.prefix, target.scope
+    if os.environ["PLAN_SCOPE"] != scope:
+        raise ValueError("Saved plan scope differs from apply environment")
+    key, version, hex_digest = os.environ["PLAN_OBJECT_KEY"], os.environ["PLAN_VERSION"], os.environ["PLAN_DIGEST"]
+    if not re.fullmatch(re.escape(prefix) + r"[0-9]+/saved\.plan", key) or not version or version == "null" or not re.fullmatch(r"[a-f0-9]{64}", hex_digest):
+        raise ValueError("Plan identity mismatch")
+    response = aws("s3api", "get-object", "--bucket", bucket, "--key", key,
+                   "--version-id", version, "--expected-bucket-owner", account,
+                   "--checksum-mode", "ENABLED", str(path))
+    digest = hashlib.sha256(path.read_bytes()).digest()
+    if (response.get("VersionId") != version or response.get("ServerSideEncryption") != "aws:kms"
+            or response.get("SSEKMSKeyId") != kms or response.get("ChecksumSHA256") != base64.b64encode(digest).decode()
+            or digest.hex() != hex_digest):
+        raise ValueError("Saved plan authenticity check failed")
+    # Same commit, backend, provider versions, plan bytes. Stale state is rejected by Terraform.
+    terraform.tf("apply", TF_NONINTERACTIVE, "-lock-timeout=5m", str(path))
 
 
 if __name__ == "__main__":

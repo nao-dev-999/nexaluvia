@@ -87,18 +87,10 @@ resource "aws_s3_bucket_ownership_controls" "replica" {
 }
 
 resource "aws_s3_bucket_policy" "replica" {
-  provider = aws.osaka
-  for_each = aws_s3_bucket.replica
-  bucket   = each.value.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = concat([
-      { Effect = "Deny", Principal = "*", Action = "s3:*", Resource = [each.value.arn, "${each.value.arn}/*"], Condition = { Bool = { "aws:SecureTransport" = "false" } } }
-      ], [for x in [{
-        Effect   = "Deny", Principal = "*", Action = ["s3:GetObject", "s3:GetObjectVersion"],
-        Resource = "${each.value.arn}/*", Condition = { StringEquals = { "s3:ExistingObjectTag/GuardDutyMalwareScanStatus" = "THREATS_FOUND" } }
-    }] : x if contains(["images", "files"], each.key)])
-  })
+  provider   = aws.osaka
+  for_each   = aws_s3_bucket.replica
+  bucket     = each.value.id
+  policy     = data.aws_iam_policy_document.replica[each.key].json
   depends_on = [aws_s3_bucket_public_access_block.replica]
 }
 
@@ -305,6 +297,37 @@ resource "aws_s3_bucket_object_lock_configuration" "oplogs" {
 resource "aws_s3_bucket_policy" "main" {
   for_each   = aws_s3_bucket.main
   bucket     = each.value.id
-  policy     = var.data_aws_iam_policy_document_bucket[each.key].json
+  policy     = data.aws_iam_policy_document.bucket[each.key].json
   depends_on = [aws_s3_bucket_public_access_block.main]
+}
+
+module "access_logs" {
+  source             = "../s3-access-logs"
+  bucket_name        = "ec-${var.account_id}-${var.environment}-data-tokyo-s3-access"
+  account_id         = var.account_id
+  source_bucket_arns = [for bucket in aws_s3_bucket.main : bucket.arn]
+}
+
+module "replica_access_logs" {
+  source             = "../s3-access-logs"
+  count              = length(var.local_replicated_buckets) > 0 ? 1 : 0
+  bucket_name        = "ec-${var.account_id}-${var.environment}-data-osaka-s3-access"
+  account_id         = var.account_id
+  source_bucket_arns = [for bucket in aws_s3_bucket.replica : bucket.arn]
+  providers          = { aws = aws.osaka }
+}
+
+resource "aws_s3_bucket_logging" "main" {
+  for_each      = aws_s3_bucket.main
+  bucket        = each.value.id
+  target_bucket = module.access_logs.bucket_id
+  target_prefix = "s3/${each.key}/"
+}
+
+resource "aws_s3_bucket_logging" "replica" {
+  provider      = aws.osaka
+  for_each      = aws_s3_bucket.replica
+  bucket        = each.value.id
+  target_bucket = module.replica_access_logs[0].bucket_id
+  target_prefix = "s3/${each.key}/"
 }

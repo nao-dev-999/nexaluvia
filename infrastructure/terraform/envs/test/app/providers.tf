@@ -24,12 +24,6 @@ provider "aws" {
   }
 }
 
-module "profile" {
-  source      = "../../../modules/profile"
-  environment = local.environment
-  load_test   = var.load_test
-}
-
 provider "aws" {
   alias               = "singapore"
   region              = "ap-southeast-1"

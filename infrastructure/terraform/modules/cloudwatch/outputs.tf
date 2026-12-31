@@ -59,3 +59,7 @@ output "ready_aws_cloudwatch_log_resource_policy_guardduty" {
   value      = [for v in aws_cloudwatch_log_resource_policy.guardduty : v.id]
   depends_on = [aws_cloudwatch_log_resource_policy.guardduty]
 }
+
+output "approval_access_log_arn" {
+  value = try(aws_cloudwatch_log_group.approval_access[0].arn, null)
+}

@@ -31,7 +31,7 @@ module "app" {
   waf_block                     = var.waf_block
   source                        = "../../_shared/app"
   environment                   = local.environment
-  config                        = module.profile.config
+  config                        = local.config
   network                       = data.terraform_remote_state.base.outputs.network
   endpoints                     = data.terraform_remote_state.data.outputs.endpoints
   hosts                         = var.hosts

@@ -32,17 +32,51 @@ def connection(value):
 def can_connect(value):
     import psycopg
     try:
-        with connection(value) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT current_user")
-                return cur.fetchone()[0] == value["username"]
+        with connection(value) as conn, conn.cursor() as cur:
+            cur.execute("SELECT current_user")
+            return cur.fetchone()[0] == value["username"]
     except psycopg.OperationalError:
         return False
 
 
+def create_secret(sm, arn, token, current):
+    try:
+        pending = secret_value(sm, arn, "AWSPENDING", token)
+        validate(pending)
+    except sm.exceptions.ResourceNotFoundException:
+        pending = dict(current, password=sm.get_random_password(PasswordLength=48)["RandomPassword"])
+        sm.put_secret_value(SecretId=arn, ClientRequestToken=token,
+                            SecretString=json.dumps(pending), VersionStages=["AWSPENDING"])
+
+
+def set_secret(current, pending):
+    from psycopg import sql
+
+    if can_connect(pending):
+        return
+    with connection(current) as conn, conn.cursor() as cur:
+        # Generate the SCRAM verifier client-side. Never issue SQL containing
+        # the clear-text password. Escape identifiers and literals via the driver.
+        verifier = conn.pgconn.encrypt_password(
+            pending["password"].encode(), current["username"].encode(), b"scram-sha-256"
+        ).decode()
+        cur.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+            sql.Identifier(current["username"]), sql.Literal(verifier)))
+
+
+def finish_secret(sm, arn, token, metadata, pending):
+    if not can_connect(pending):
+        raise RuntimeError("Pending credentials failed final validation")
+    current_id = next((k for k, v in metadata["VersionIdsToStages"].items() if "AWSCURRENT" in v), None)
+    if not current_id:
+        raise RuntimeError("Missing current version")
+    sm.update_secret_version_stage(SecretId=arn, VersionStage="AWSCURRENT",
+                                   MoveToVersionId=token, RemoveFromVersionId=current_id)
+
+
 def handler(event, context):
     import boto3
-    from psycopg import sql
+
     sm = boto3.client("secretsmanager")
     arn, token, step = event["SecretId"], event["ClientRequestToken"], event["Step"]
     if arn != os.environ["SECRET_ARN"]:
@@ -58,40 +92,16 @@ def handler(event, context):
     current = secret_value(sm, arn, "AWSCURRENT")
     validate(current)
     if step == "createSecret":
-        try:
-            pending = secret_value(sm, arn, "AWSPENDING", token)
-            validate(pending)
-        except sm.exceptions.ResourceNotFoundException:
-            pending = dict(current, password=sm.get_random_password(PasswordLength=48)["RandomPassword"])
-            sm.put_secret_value(SecretId=arn, ClientRequestToken=token,
-                                SecretString=json.dumps(pending), VersionStages=["AWSPENDING"])
+        create_secret(sm, arn, token, current)
         return
     pending = secret_value(sm, arn, "AWSPENDING", token)
     validate(pending)
     if step == "setSecret":
-        if can_connect(pending):
-            return
-        with connection(current) as conn:
-            with conn.cursor() as cur:
-                # PostgreSQL utility statements cannot use server-bound parameters.
-                # Use driver's identifier/literal escaping, never string formatting.
-                # Generate the SCRAM verifier client-side; never issue a SQL
-                # statement containing the clear-text password.
-                verifier = conn.pgconn.encrypt_password(
-                    pending["password"].encode(), current["username"].encode(), b"scram-sha-256"
-                ).decode()
-                cur.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(
-                    sql.Identifier(current["username"]), sql.Literal(verifier)))
+        set_secret(current, pending)
     elif step == "testSecret":
         if not can_connect(pending):
             raise RuntimeError("Pending credentials failed validation")
     elif step == "finishSecret":
-        if not can_connect(pending):
-            raise RuntimeError("Pending credentials failed final validation")
-        current_id = next((k for k, v in metadata["VersionIdsToStages"].items() if "AWSCURRENT" in v), None)
-        if not current_id:
-            raise RuntimeError("Missing current version")
-        sm.update_secret_version_stage(SecretId=arn, VersionStage="AWSCURRENT",
-                                       MoveToVersionId=token, RemoveFromVersionId=current_id)
+        finish_secret(sm, arn, token, metadata, pending)
     else:
         raise ValueError("Unsupported rotation step")

@@ -25,15 +25,6 @@ variable "db_rotation" {
   }
 }
 
-variable "distribution_arn" {
-  type    = string
-  default = null
-  validation {
-    condition     = var.distribution_arn == null || can(regex("^arn:aws:cloudfront::[0-9]{12}:distribution/[A-Z0-9]+$", var.distribution_arn))
-    error_message = "Provide the exact CloudFront distribution ARN after the app state is created."
-  }
-}
-
 variable "environment" { type = string }
 
 variable "key_arn" { type = string }

@@ -24,6 +24,7 @@ module "api_gateway" {
   source                       = "../../../modules/api-gateway"
   local_approval_enabled       = local.approval_enabled
   local_approval_name          = local.approval_name
+  approval_access_log_arn      = module.cloudwatch.approval_access_log_arn
   aws_lambda_function_approval = module.lambda.aws_lambda_function_approval
 }
 
@@ -65,7 +66,6 @@ module "cloudwatch" {
   local_deployment_targets         = local.deployment_targets
   local_deploy_responses           = local.deploy_responses
   aws_cloudfront_distribution_main = module.cloudfront.aws_cloudfront_distribution_main
-  enable_edge_s3_logs              = var.enable_edge_s3_logs
   bucket_names                     = var.bucket_names
   local_log_types                  = local.log_types
   local_log_groups                 = local.log_groups

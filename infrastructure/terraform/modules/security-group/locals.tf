@@ -14,6 +14,7 @@ locals {
     batch-search   = ["batch", "search", 443]
     migration-db   = ["migration", "db", 5432]
     work-db        = ["work", "db", 5432]
+    work-search    = ["work", "search", 443]
     rotation-db    = ["db-rotation", "db", 5432]
     synthetics-alb = ["synthetics", "alb", 443]
   }

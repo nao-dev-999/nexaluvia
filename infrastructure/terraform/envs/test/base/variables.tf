@@ -100,11 +100,24 @@ variable "account_id" {
   }
 }
 
-variable "load_test" {
-  type    = bool
-  default = false
-}
-
 variable "state_bucket" {
   type = string
+}
+
+variable "cidr" {
+  type     = string
+  nullable = false
+  validation {
+    condition     = can(cidrnetmask(var.cidr)) && try(tonumber(split("/", var.cidr)[1]) == 16, false)
+    error_message = "Invalid cidr for this environment."
+  }
+}
+
+variable "nat_count" {
+  type     = number
+  nullable = false
+  validation {
+    condition     = contains([1, 2], var.nat_count)
+    error_message = "Invalid nat_count for this environment."
+  }
 }

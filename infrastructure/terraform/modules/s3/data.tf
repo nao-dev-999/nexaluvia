@@ -1,5 +1,5 @@
 data "aws_iam_policy_document" "bucket" {
-  for_each = var.aws_s3_bucket_main
+  for_each = aws_s3_bucket.main
   statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
@@ -52,7 +52,7 @@ data "aws_iam_policy_document" "bucket" {
       condition {
         test     = "ArnNotEquals"
         variable = "aws:PrincipalArn"
-        values   = [aws_iam_role.malware[each.key].arn]
+        values   = [var.aws_iam_role_malware[each.key].arn]
       }
     }
   }
@@ -75,7 +75,7 @@ data "aws_iam_policy_document" "bucket" {
       condition {
         test     = "ArnNotEquals"
         variable = "aws:PrincipalArn"
-        values   = [aws_iam_role.malware[each.key].arn]
+        values   = [var.aws_iam_role_malware[each.key].arn]
       }
     }
   }
@@ -159,6 +159,43 @@ data "aws_iam_policy_document" "bucket" {
         test     = "ArnLike"
         variable = "aws:SourceArn"
         values   = ["arn:aws:elasticloadbalancing:ap-northeast-1:${var.account_id}:loadbalancer/app/${var.local_name}/*"]
+      }
+    }
+  }
+}
+
+data "aws_iam_policy_document" "replica" {
+  for_each = aws_s3_bucket.replica
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [each.value.arn, "${each.value.arn}/*"]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+  dynamic "statement" {
+    for_each = contains(["images", "files"], each.key) ? [1] : []
+    content {
+      sid       = "DenyMalware"
+      effect    = "Deny"
+      actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+      resources = ["${each.value.arn}/*"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "s3:ExistingObjectTag/GuardDutyMalwareScanStatus"
+        values   = ["THREATS_FOUND"]
       }
     }
   }

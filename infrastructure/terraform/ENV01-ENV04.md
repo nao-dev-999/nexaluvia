@@ -6,7 +6,7 @@ AWS アカウントへの変更は行っていない。本 PR のコードは設
 各環境の `envs/<env>/{base,data,app}` を独立した root とし、S3 backend の key を分ける。作成順は base → data → app。
 State bucket は事前に管理者が作成し、暗号化・バージョニング・パブリックアクセス遮断・IAM 制限を設定する。
 backend.hcl.example を元に Git 管理外で入力する。State に対する読み取りは output のみでなく State 全体へのアクセスを許すため権限を制限する。
-同一環境内の各 root で account_id、state_bucket、load_test の値を一致させる。AWS provider は account_id を検査する。
+同一環境内の各 root で account_id、state_bucket の値を一致させる。AWS provider は account_id を検査する。環境別設定は各 root の terraform.tfvars で明示する。
 
 | 環境 | VPC | NAT | Aurora 台数 | 保持日数 |
 |---|---|---:|---:|---:|
@@ -22,6 +22,14 @@ backend.hcl.example を元に Git 管理外で入力する。State に対する�
 - OI-030/038: 正式ドメイン・監視通知先は外部入力。OI-037/042/043: 電話サービス、当番、個人情報責任者は後日。
 
 ## 入力と事前準備
+
+各 root の `terraform.tfvars.example` を `terraform.tfvars` にコピーし、アカウントID、ARN、承認済みCIDR、DNS名等を実値に置換する。Gitには設定例のみ登録する。設計の既定サイジングを例に明記し、変数にデフォルトを設けず、未入力時はplanを停止する。環境名とbackend keyは従来どおりrootで固定する。既存AWSリソースやStateアドレスはこの変更で変えない。
+
+負荷試験時はstg/data・appそれぞれの `load-test.tfvars.example` を `load-test.tfvars` にコピーし、両rootで `terraform plan -var-file=load-test.tfvars` を使用する（通常のterraform.tfvarsも自動読込）。試験終了後は通常サイジングに戻す。旧 `load_test` は廃止。prod/testの削除保護とprodの停止禁止は入力検証で維持する。
+
+CIの保護されたEnvironmentのTFVARS_JSON/TFVARS_BASE/DATA/APP等も、対応rootの設定例にあるサイジング変数をすべて明示したJSONへ更新すること。旧load_test指定は削除し、stg負荷試験はdata/appの値を明示する。未更新時は必須変数不足でplanが失敗する。ローカルとリリース・ドリフトの設定値を一致させ、変更前後のplan差分をレビューする。
+
+
 - base: account_id、state_bucket、bucket_prefix、office_cidrs、sftp_cidrs、secret_arns、runtime_db_secret_arns、vpn（enabled=false、顧客GW IP/ASN/許可CIDR等は実値で指定）。VPC暗号化コントロールはmonitorで、利用可否を構築前に確認。VPN有効化前に社内CIDRの重複とBGP広告経路を確認する。
 - data: bucket_prefix、Aurora 17 minor、最終スナップショット名、Valkey RBAC user group（事前に安全に作成したID）、distribution_arnとalert_topic_arn（app作成後に実ARNを指定）。パスワードをtfvarsに置かない。
 - app: public_zone_id、正式なhosts（www/admin/api）、office_cidrs、viewer_cidrs（非本番の許可送信元IP）、webhook_cidrs（任意）、digest固定のimages、secret_arns、alert_emails（環境別メーリングリスト）、waf_block（falseで観測）、enable_shutdown_schedule（falseで停止）。
@@ -33,8 +41,8 @@ backend.hcl.example を元に Git 管理外で入力する。State に対する�
 - static 退役タグはリリース後7日間の切戻し期間が経過してから付ける。S3 lifecycleの期間はタグ付与時からではなくオブジェクトの作成時から数える。archiveの注文月基準の削除は別途運用設計に従う。
 
 ## 検証
-GitHub Actions は AWS 認証なしで profile の terraform test と、全12 root の init -backend=false / validate を行う。fmt -check で未整形の差分を検出する。実環境plan/applyは対象外。
-初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。改修後はprofile test・12 root validateが成功。整形チェックを追加した最終コミットのCI結果はPRのチェックで確認する。
+GitHub Actions は AWS 認証なしで tfvars 設定例の回帰テストと、全12 root の init -backend=false / validate を行う。fmt -check で未整形の差分を検出する。実環境plan/applyは対象外。
+初回CIのIAM条件式の型エラーを、秘密参照専用の独立ポリシーに分離して修正した。旧構成の改修後は12 root validateが成功。整形チェックを追加した最終コミットのCI結果はPRのチェックで確認する。
 
 ## ジョブ・監査・ログの追加
 - JN0001〜JN0012と手動JN0090は job 定義から生成する。CIで生成差分を検査する。batchのdigest指定時のみ作成。devは手動、testの時刻はtest_job_cron、stg/prodの定期時刻は設計値を使用。enable_job_schedules=false が初期値。ECS起動失敗、終了コード0/1/9、リトライ可否、並列・依存関係を定義。BT0017/BT0021は次期。BT0016の手動再実行は二者承認機能を有効化し、承認を完了した場合のみ可能。
@@ -43,7 +51,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - enable_ecr_replicationはprodのレジストリ設定を専有管理する場合のみ有効化。既存設定との統合が必要。既存タグの遡及レプリケーションは対象外。
 - enable_malware_scanは対象S3プレフィックスのGuardDuty Malware Protectionを有効にする。タグがTHREATS_FOUNDのオブジェクトへの読み取りは禁止。スキャン完了前の読み取り制御・通知は別途必要。
 - imagesにARM64対応のlog-routerをdigest指定した場合、FireLensでアプリ・ジョブログをサービス別CloudWatch Logsへ送信する。未指定時はawslogs。Fargateの非rootルーター起動、メモリサイズと実イメージは事前に検証する。
-- enable_edge_s3_logs=trueでCloudFront標準ログv2とWAFのS3配信を有効化。ログ配信権限・KMS権限を定義し、CloudFrontはcookie、query string、referrerを記録項目に含めない。WAFは既存のredactionを維持。実配信の検証後に切り替える。
+- CloudFront標準ログv2は全環境で有効化し、enable_edge_s3_logs=trueでWAFのS3配信を有効化。ログ配信権限・KMS権限を定義し、CloudFrontはcookie、query string、referrerを記録項目に含めない。WAFは既存のredactionを維持。実配信の検証後に切り替える。
 - enable_guardduty_alerts=trueはdev/prodで重要度7以上の検知をEventBridge・CloudWatchメトリクス経由でSNSに通知する。監査機能を有効化してからテストする。
 - ECSメモリ、ELB自身の5xx、RDSデッドロック、検索空き容量、VPN両系断のアラームを追加。閾値・データ欠損時の運用は環境構築後に調整する。
 
@@ -61,7 +69,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - デプロイ: 各サービスの新旧ターゲット合算5xx率・ターゲットp95最大値を60秒×2回で判定（APIはwebhook含む）。管理画面rollingには5xxを設定。p95は全リクエスト統合p95ではなくターゲット別最大値。
 - 外形監視: test/prodでトップ・商品・管理ログインをHTTP 200＋固定文字でチェック。東京で動かす。商品パスと文字列は構築前に入力。管理ログインはVPC内専用SG経由、S3の結果は31日保持。Singapore側は未実装。
 - 業務監視: enable_business_metricsでログのmetric/value契約を用いたMetric Filterと閾値を追加。送信側の各アプリ・バッチには対応イベント出力の実装が必要。ログイン/ブラウザ異常の閾値は2週間の基準値取得後に設定。データ層CPU・メモリ等、ECS台数・ALB異常・証明書期限も追加。
-- CIはPython Lambdaロジック単体テスト、生成差分、terraform fmt、profile test、全12 root validate。新規Lambda/Canaryのzipはarchive provider 2.7.1で生成する。AWSに接続するテストは別途。
+- CIはPython Lambdaロジック単体テスト、生成差分、terraform fmt、tfvars 設定例の回帰テスト、全12 root validate。新規Lambda/Canaryのzipはarchive provider 2.7.1で生成する。AWSに接続するテストは別途。
 
 ## 未完・設計との差分
 - BT0018を含む業務バッチ本体、業務メトリクスのアプリ側出力、DB認証情報の再取得・接続リトライ、SSM作業タスクの実機接続・監査ログ出力。
@@ -71,7 +79,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 
 ## 運用・残差分の追加実装（第3段階）
 
-- `enable_operator_control`: ec-ops の直接 ECS/Scheduler/Step Functions 更新および PassRole を明示拒否し、環境専用 Lambda の呼出しに限定した。Lambda は `scale`（profile の最小〜最大台数）、`schedule`（既存ターゲットとロールを照合した上で有効/無効だけ変更）、`retry`（許可済み BT リスト、対象日、UUID のみ）を処理する。BT0016 は既存の二者承認を経由する。台数変更は一時操作で Auto Scaling が再調整する場合がある。CloudTrail Lambdaデータイベントをoperator-controlに限定して追加。`maintenance`は固定のALBルールを選択しwww/APIだけ503に切替、決済webhookと管理画面は維持する。API先に停止、www先に復旧し、部分失敗は同じ状態への再操作で回復可能。Redisによる画面側のメンテナンス、社内IPのみの事前確認、切替中のCloudFrontキャッシュ動作は別途実機確認。
+- `enable_operator_control`: ec-ops の直接 ECS/Scheduler/Step Functions 更新および PassRole を明示拒否し、環境専用 Lambda の呼出しに限定した。Lambda は `scale`（tfvars の最小〜最大台数）、`schedule`（既存ターゲットとロールを照合した上で有効/無効だけ変更）、`retry`（許可済み BT リスト、対象日、UUID のみ）を処理する。BT0016 は既存の二者承認を経由する。台数変更は一時操作で Auto Scaling が再調整する場合がある。CloudTrail Lambdaデータイベントをoperator-controlに限定して追加。`maintenance`は固定のALBルールを選択しwww/APIだけ503に切替、決済webhookと管理画面は維持する。API先に停止、www先に復旧し、部分失敗は同じ状態への再操作で回復可能。Redisによる画面側のメンテナンス、社内IPのみの事前確認、切替中のCloudFrontキャッシュ動作は別途実機確認。
 - `cost_monitor`（dev/prod base）: アカウント単位 AWS Cost Anomaly Detection の日次メール、想定費用比の50%超過を基準とする閾値、AWS Budgets の80/100%通知を定義。予算額・メールは入力値（USD）、初期無効。Budget API の比較条件は GREATER_THAN（境界ちょうどではない）。既存 AWS Services モニター/予算は事前importし、payer/linked account権限・利用可能性を確認する。
 - Terraformドリフト: 毎日05:15 JSTのGitHub Actionsを追加。main限定、リポジトリ変数 `TERRAFORM_DRIFT_ENABLED=true`、各環境の保護された `<env>-drift` Environment、変数 `DRIFT_ROLE_ARN`、秘密 `TFVARS_BASE/DATA/APP`（rootごとのJSON）が必要。`operator_access.approved_drift_policy_arn` は管理者が審査した読み取り専用の環境別customer-managed policyを指定する。OIDCと一時ファイルを使用し、planの出力・state・秘密を公開しない。exit 2は差分、exit 1は検査失敗。lockを取得しないためapply時間帯と重ねないこと。GitHub通知を使う。SNS連携は別途通知運用を設定する。
 - Singapore: prodの `synthetics.singapore_enabled=true` でtop/productを東京と別に1分間隔、3/3のアラームで監視する。Singapore専用S3/KMS/SNS（31日）を作る。adminは東京VPC限定。メールは両リージョンで購読承認が必要。
@@ -109,7 +117,7 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 
 ## サービス別モジュールへの構成変更（A案）
 
-- `modules/` は AWS サービス単位（vpc、security-group、alb、ecs、rds、s3 等）に分割し、環境別の設定値を扱う profile は維持する。S3/IAM 等の異なる責務はサービス名＋接尾辞とする。
+- `modules/` は AWS サービス単位（vpc、security-group、alb、ecs、rds、s3 等）に分割し、環境別の設定値を扱う profile は廃止し、各 root の terraform.tfvars に移す。S3/IAM 等の異なる責務はサービス名＋接尾辞とする。
 - 各モジュールは main.tf、variables.tf、outputs.tf、locals.tf、versions.tf を分離し、データ参照は data.tf に配置する。該当する定義がないファイルは空とする。
 - dev/test/stg/prod の base/data/app の12 State、backend key、root のモジュール名・output 契約を維持する。共通の組み立ては envs/_shared 配下へ移し、AWS リソースの直接定義は置かない。
 - 既存292リソース定義の旧アドレスから新しい子モジュールへの moved ブロックを用意した。元の明示的な依存関係を維持するために一部 terraform_data を追加する（AWS リソースではない）。State 移行前の image-only リリースは禁止し、初回インフラ plan でアドレス移動・依存用 State 追加以外の意図しない差分（特に削除・再作成）がないことを全 root で確認してから承認する。
@@ -121,3 +129,13 @@ GitHub Actions は AWS 認証なしで profile の terraform test と、全12 ro
 - S3 gateway endpoint: アプリケーション用バケットへのアクセスは同一 AWS アカウントの主体に制限する。Gateway endpoint の Principal=* は AWS 仕様上必要。ECR レイヤー取得は AWS 管理の東京リージョンの starport bucket に対する GetObject のみ許可し、当該 VPC と HTTPS に限定する。バケットポリシー自体の公開許可ではない。ECS image pull とアプリの S3 アクセスは実環境で確認する。
 - リリース manifest 生成は標準入力・標準出力、リリース実行は検証済みの固定ファイル release-candidate.json を用いる。CLI で任意のファイルパスを指定できないようにした。ECR 昇格の commit/digest/アカウント/サービス名を再検査し、Docker オプションとイメージの境界を明示する。
 - ECS デプロイ待機と経理二者承認の関数を分割し、テストを追加。承認状態遷移と失敗時停止の条件は維持する。AWS への apply は未実施。
+
+## Sonar ログ設定・Python保守性の追加対応
+
+- S3: 東京・大阪・シンガポールそれぞれの同一アカウントに、責務別の専用サーバーアクセスログ保存先を作成する。S3の仕様に従いSSE-S3、公開遮断、所有者強制、HTTPS強制、送信元アカウントと対象bucket ARNを限定したログ配信ポリシー、365日保持を設定する。ログ保存先自身はアクセスログの再帰配信を避けるため対象外（Sonarレビュー対象）。アクセスログはベストエフォートであり、既存CloudTrail監査の代替ではない。アクセスログにはオブジェクトキー等が含まれるため、閲覧権限を監査担当に限定する。保存期間は運用時に確認する。
+- S3のHTTPS強制と既存マルウェア制御をS3モジュールに集約。IAMモジュールにあるマルウェアロールは維持する。既存バケットを作り直さない。
+- API Gateway承認API: 有効な環境のみCloudWatch Logs（KMS暗号化・365日保持）にアクセスメタデータを出力する。リクエスト本文や認証トークンは記録しない。
+- CloudFront: 標準ログv2は全環境で有効化（既存Stateアドレスを維持）。Cookie、クエリ文字列、Refererを除く。旧logging_configは追加しない（ユーザー承認A、Sonarレビュー対象）。ログ配信の実機検証とKMS/バケット権限確認が必要。
+- OpenSearch: FGAC有効、内部ユーザーDB無効、専用管理IAMロールARN（search_master_user_arn）をdata rootの必須入力とする。管理ロールは同一アカウントで、API/batchロールとは別にする。アクセスポリシーに専用管理ロールを加え、OpenSearch用CloudWatch Logs（KMS暗号化・365日保持）にAUDIT_LOGSを配信する。管理作業用work SGから検索HTTPSを許可するが、IAMの権限付与は行わない。承認済み管理ロールを使うVPC内管理端末が必要。
+- FGACは一度有効にすると無効に戻せないため、既存ドメインの場合は移行計画、停止時間・切戻し手順を事前承認すること。アプリ起動前に専用管理ロールでAPI/batch IAMロールを用途・indexごとの最小権限にマッピングし、Security設定で監査ログを有効化する（AWSの2段階手順）。リクエスト本文・機密検索語の出力は避ける設定を確認する。管理ロールARNの実値、実indexの権限、VPC管理経路および実ログ出力は運用時の必須確認事項。
+- Python: インフラplan/apply、リリースplan許可判定、DB rotation、ジョブ監視、オペレーター制御を責務別に分割し定数化。既存の許可条件や順序を維持。AWS applyは未実施。

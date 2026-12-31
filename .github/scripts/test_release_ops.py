@@ -47,8 +47,9 @@ class ReleaseOpsTest(unittest.TestCase):
         value["images"]["api"] = value["images"]["admin"]
         with self.assertRaises(ValueError):
             decode_manifest(value, ACCOUNT)
+        extra = manifest(COMMIT, ACCOUNT, DIGESTS, True) | {"extra": True}
         with self.assertRaises(ValueError):
-            decode_manifest(manifest(COMMIT, ACCOUNT, DIGESTS, True) | {"extra": True}, ACCOUNT)
+            decode_manifest(extra, ACCOUNT)
 
     def test_image_only_plan(self):
         validate_plan(api_plan(), "api", OLD, NEW)

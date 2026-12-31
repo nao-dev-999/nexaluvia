@@ -48,3 +48,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "singapore_canary" {
     abort_incomplete_multipart_upload { days_after_initiation = 7 }
   }
 }
+
+module "access_logs" {
+  source             = "../s3-access-logs"
+  count              = var.local_singapore_enabled ? 1 : 0
+  bucket_name        = "ec-${var.account_id}-prod-app-sg-s3-access"
+  account_id         = var.account_id
+  source_bucket_arns = [aws_s3_bucket.singapore_canary[0].arn]
+  providers          = { aws = aws.singapore }
+}
+
+resource "aws_s3_bucket_logging" "singapore_canary" {
+  provider      = aws.singapore
+  count         = var.local_singapore_enabled ? 1 : 0
+  bucket        = aws_s3_bucket.singapore_canary[0].id
+  target_bucket = module.access_logs[0].bucket_id
+  target_prefix = "s3/singapore_canary/"
+}

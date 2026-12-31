@@ -29,3 +29,5 @@ variable "key_arn" { type = string }
 variable "local_data_alarm_specs" { type = any }
 
 variable "local_name" { type = any }
+
+variable "account_id" { type = string }

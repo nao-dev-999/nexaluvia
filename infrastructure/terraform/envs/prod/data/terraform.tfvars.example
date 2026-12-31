@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git ignored); replace all example inputs before plan.
+account_id                = "REPLACE_WITH_ACCOUNT_ID"
+state_bucket              = "REPLACE_WITH_PROD_STATE_BUCKET"
+bucket_prefix             = "REPLACE_WITH_BUCKET_PREFIX"
+aurora_engine_version     = "17.REPLACE_MINOR"
+final_snapshot_identifier = "ec-prod-final"
+cache_user_group_id       = "REPLACE_WITH_VALKEY_USER_GROUP"
+search_master_user_arn    = "REPLACE_WITH_SEARCH_ADMIN_IAM_ROLE_ARN"
+
+# Environment sizing (review before changing).
+db_class            = "db.r8g.xlarge"
+db_count            = 2
+backup_days         = 35
+cache_class         = "cache.t4g.small"
+cache_count         = 2
+search_class        = "m7g.large.search"
+search_count        = 2
+deletion_protection = true

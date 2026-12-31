@@ -12,6 +12,7 @@ module "backup" {
 
 module "cloudwatch" {
   source                 = "../../../modules/cloudwatch-data"
+  account_id             = var.account_id
   local_name             = local.name
   key_arn                = var.key_arn
   local_data_alarm_specs = local.data_alarm_specs
@@ -50,7 +51,6 @@ module "iam" {
   local_malware_buckets             = local.malware_buckets
   local_malware_rule_arn            = local.malware_rule_arn
   account_id                        = var.account_id
-  distribution_arn                  = var.distribution_arn
   db_rotation                       = var.db_rotation
   aws_cloudwatch_log_group_rotation = module.cloudwatch.aws_cloudwatch_log_group_rotation
 }
@@ -68,13 +68,15 @@ module "lambda" {
 }
 
 module "opensearch" {
-  source           = "../../../modules/opensearch"
-  local_name       = local.name
-  key_arn          = var.key_arn
-  config           = var.config
-  search_role_arns = var.search_role_arns
-  account_id       = var.account_id
-  network          = var.network
+  source                 = "../../../modules/opensearch"
+  local_name             = local.name
+  key_arn                = var.key_arn
+  config                 = var.config
+  search_role_arns       = var.search_role_arns
+  search_master_user_arn = var.search_master_user_arn
+  search_audit_log_arn   = module.cloudwatch.search_audit_log_arn
+  account_id             = var.account_id
+  network                = var.network
 }
 
 module "rds" {
@@ -99,7 +101,11 @@ module "s3" {
   aws_iam_role_replication              = module.iam.aws_iam_role_replication
   local_archive_order_expirations       = local.archive_order_expirations
   key_arn                               = var.key_arn
-  data_aws_iam_policy_document_bucket   = module.iam.data_aws_iam_policy_document_bucket
+  account_id                            = var.account_id
+  aws_iam_role_malware                  = module.iam.aws_iam_role_malware
+  local_malware_buckets                 = local.malware_buckets
+  local_name                            = local.name
+  distribution_arn                      = var.distribution_arn
   providers                             = { aws = aws, aws.osaka = aws.osaka }
 }
 

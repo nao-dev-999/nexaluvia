@@ -314,7 +314,7 @@ resource "aws_cloudwatch_metric_alarm" "deploy_slow" {
 
 resource "aws_cloudwatch_log_delivery_source" "cloudfront" {
   provider     = aws.global
-  count        = var.enable_edge_s3_logs ? 1 : 0
+  count        = 1
   name         = "${var.local_name}-cloudfront"
   log_type     = "ACCESS_LOGS"
   resource_arn = var.aws_cloudfront_distribution_main.arn
@@ -322,7 +322,7 @@ resource "aws_cloudwatch_log_delivery_source" "cloudfront" {
 
 resource "aws_cloudwatch_log_delivery_destination" "cloudfront" {
   provider      = aws.global
-  count         = var.enable_edge_s3_logs ? 1 : 0
+  count         = 1
   name          = "${var.local_name}-cloudfront-s3"
   output_format = "json"
   delivery_destination_configuration {
@@ -332,7 +332,7 @@ resource "aws_cloudwatch_log_delivery_destination" "cloudfront" {
 
 resource "aws_cloudwatch_log_delivery" "cloudfront" {
   provider                 = aws.global
-  count                    = var.enable_edge_s3_logs ? 1 : 0
+  count                    = 1
   delivery_source_name     = aws_cloudwatch_log_delivery_source.cloudfront[0].name
   delivery_destination_arn = aws_cloudwatch_log_delivery_destination.cloudfront[0].arn
   # Do not include cookies, query strings or referrers in access logs.
@@ -660,4 +660,11 @@ resource "aws_cloudwatch_log_group" "waf" {
   provider          = aws.global
   name              = "aws-waf-logs-${var.local_name}"
   retention_in_days = 365
+}
+
+resource "aws_cloudwatch_log_group" "approval_access" {
+  count             = var.local_approval_enabled ? 1 : 0
+  name              = "/ec/${var.environment}/approval/api-access"
+  retention_in_days = 365
+  kms_key_id        = var.data_key_arn
 }

@@ -1,0 +1,9 @@
+# Use only for staging load tests; copy to load-test.tfvars and pass -var-file.
+db_class            = "db.r8g.xlarge"
+db_count            = 2
+backup_days         = 1
+cache_class         = "cache.t4g.small"
+cache_count         = 2
+search_class        = "m7g.large.search"
+search_count        = 2
+deletion_protection = false

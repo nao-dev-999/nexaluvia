@@ -23,9 +23,3 @@ provider "aws" {
     tags = local.tags
   }
 }
-
-module "profile" {
-  source      = "../../../modules/profile"
-  environment = local.environment
-  load_test   = var.load_test
-}

@@ -35,11 +35,6 @@ variable "config" { type = any }
 
 variable "data_key_arn" { type = string }
 
-variable "enable_edge_s3_logs" {
-  type    = bool
-  default = false
-}
-
 variable "enable_operator_control" {
   type    = bool
   default = false
