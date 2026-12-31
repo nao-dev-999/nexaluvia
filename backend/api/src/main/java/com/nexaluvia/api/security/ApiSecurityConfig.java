@@ -4,6 +4,10 @@ import java.util.concurrent.Semaphore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import com.nexaluvia.api.security.ratelimit.RateLimitBackend;
+import com.nexaluvia.api.security.ratelimit.RedisRateLimiter;
+import com.nexaluvia.api.filter.RateLimitFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -58,12 +62,18 @@ public class ApiSecurityConfig {
         return new FilterErrorResponseWriter(mapper);
     }
 
+    @Bean(destroyMethod = "close")
+    RedisRateLimiter redisRateLimiter(ObjectProvider<RedisConnectionFactory> redis) {
+        return new RedisRateLimiter(redis);
+    }
+
     private final Semaphore requestSlots = new Semaphore(200);
 
     @Bean
     @Order(1)
-    SecurityFilterChain webhookSecurity(HttpSecurity http, FilterErrorResponseWriter errors) throws Exception {
-        common(http, errors);
+    SecurityFilterChain webhookSecurity(HttpSecurity http, FilterErrorResponseWriter errors,
+            RateLimitBackend rateLimiter) throws Exception {
+        common(http, errors, rateLimiter);
         return http
                 .securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/v1/webhooks/**"))
                 .securityContext(context -> context
@@ -77,9 +87,9 @@ public class ApiSecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, FilterErrorResponseWriter errors,
-            ObjectProvider<StringRedisTemplate> redis,
+            ObjectProvider<StringRedisTemplate> redis, RateLimitBackend rateLimiter,
             @Value("${NEXALUVIA_SCREEN_MAINTENANCE_ENABLED:false}") boolean screenMaintenance) throws Exception {
-        common(http, errors);
+        common(http, errors, rateLimiter);
         if (screenMaintenance) {
             http.addFilterAfter(new ScreenMaintenanceFilter(
                     () -> "1".equals(redis.getObject().opsForValue().get(ScreenMaintenanceFilter.KEY)), errors),
@@ -99,7 +109,7 @@ public class ApiSecurityConfig {
                 .build();
     }
 
-    private void common(HttpSecurity http, FilterErrorResponseWriter errors) throws Exception {
+    private void common(HttpSecurity http, FilterErrorResponseWriter errors, RateLimitBackend rateLimiter) throws Exception {
         // The API is intended to be reached through a BFF; origin/CSRF checks belong there.
         // Do not expose cookie-authenticated API endpoints directly to browsers.
         http.csrf(AbstractHttpConfigurer::disable)
@@ -120,6 +130,7 @@ public class ApiSecurityConfig {
                 .addFilterBefore(new AccessLogFilter(), KnownRouteFilter.class)
                 .addFilterBefore(new RequestTracingFilter(), AccessLogFilter.class)
                 .addFilterAfter(new SessionRealmFilter(errors), SecurityContextHolderFilter.class)
-                .addFilterAfter(new LoginUserLogFilter(), SessionRealmFilter.class);
+                .addFilterAfter(new LoginUserLogFilter(), SessionRealmFilter.class)
+                .addFilterAfter(new RateLimitFilter(rateLimiter, errors), LoginUserLogFilter.class);
     }
 }

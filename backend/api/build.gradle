@@ -16,6 +16,8 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
     implementation 'org.springframework.session:spring-session-data-redis'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'com.bucket4j:bucket4j_jdk17-redis-common:8.17.0'
+    implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.17.0'
     implementation platform('software.amazon.awssdk:bom:2.61.8')
     implementation 'software.amazon.awssdk:kms'
     implementation 'software.amazon.awssdk:secretsmanager'

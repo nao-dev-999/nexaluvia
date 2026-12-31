@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import com.nexaluvia.api.security.ratelimit.RateLimitBackend;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,6 +44,7 @@ class ApiSecurityConfigTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private AnnotationConfigWebApplicationContext context;
     private MockMvc mvc;
+    private TestRateLimiter rateLimiter;
     private final ListAppender<ILoggingEvent> access = new ListAppender<>();
     private final ListAppender<ILoggingEvent> app = new ListAppender<>();
 
@@ -51,7 +54,9 @@ class ApiSecurityConfigTest {
         context.setServletContext(new MockServletContext());
         context.register(WebConfig.class);
         context.refresh();
-        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        rateLimiter = context.getBean(TestRateLimiter.class);
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
+                .defaultRequest(get("/").header("X-Client-Ip", "203.0.113.5")).build();
         access.start();
         app.start();
         ((Logger) LoggerFactory.getLogger(StructuredApiLog.ACCESS_LOGGER)).addAppender(access);
@@ -128,6 +133,27 @@ class ApiSecurityConfigTest {
         assertError(mvc.perform(post("/v1/webhooks/payment").session(session("ROLE_SYSTEM_ADMIN")))
                 .andReturn(), 401, "E0002");
         assertError(mvc.perform(post("/v1/webhooks/unknown")).andReturn(), 404, "E0004");
+    }
+
+    @Test
+    void rateLimitRunsBeforeAuthorizationAndPreservesErrorContract() throws Exception {
+        rateLimiter.waitSeconds = 19;
+        var result = mvc.perform(get("/v1/members/me")).andReturn();
+        assertError(result, 429, "E0006");
+        assertEquals("19", result.getResponse().getHeader("Retry-After"));
+        assertEquals("api:rate-limit:v1:general:ip:203.0.113.5", rateLimiter.lastKey);
+        assertEquals(300, rateLimiter.lastCapacity);
+        assertEquals(1, access.list.size());
+        assertEquals("E0006", mapper.readTree(access.list.getFirst().getFormattedMessage()).get("code").asText());
+    }
+
+    @Test
+    void healthWebhookAndUnknownRouteDoNotConsumeQuota() throws Exception {
+        rateLimiter.waitSeconds = 19;
+        assertEquals(200, mvc.perform(get("/health")).andReturn().getResponse().getStatus());
+        assertError(mvc.perform(post("/v1/webhooks/payment")).andReturn(), 401, "E0002");
+        assertError(mvc.perform(get("/v1/private-path")).andReturn(), 404, "E0004");
+        assertNull(rateLimiter.lastKey);
     }
 
     @Test
@@ -243,7 +269,20 @@ class ApiSecurityConfigTest {
     static class WebConfig {
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }
         @Bean ApiInputExceptionHandler apiInputExceptionHandler() { return new ApiInputExceptionHandler(); }
+        @Bean @Primary TestRateLimiter testRateLimiter() { return new TestRateLimiter(); }
         @Bean FixtureController fixtureController() { return new FixtureController(); }
+    }
+
+    static class TestRateLimiter implements RateLimitBackend {
+        long waitSeconds;
+        String lastKey;
+        int lastCapacity;
+
+        @Override public long retryAfterSeconds(String key, int capacity) {
+            lastKey = key;
+            lastCapacity = capacity;
+            return waitSeconds;
+        }
     }
 
     @RestController

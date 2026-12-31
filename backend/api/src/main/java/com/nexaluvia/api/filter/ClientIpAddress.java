@@ -7,6 +7,17 @@ import java.net.UnknownHostException;
 public final class ClientIpAddress {
     private ClientIpAddress() {}
 
+    /** Canonicalize equivalent IPv6 spellings (and mapped IPv4) for a single rate-limit key. */
+    public static String canonical(String value) {
+        String valid = parse(value);
+        if (valid == null || valid.indexOf(':') < 0) return valid;
+        try {
+            return InetAddress.getByName(valid).getHostAddress();
+        } catch (UnknownHostException ignored) {
+            return null;
+        }
+    }
+
     // Only IP literals are allowed. Never emit arbitrary header text or resolve a hostname.
     public static String parse(String value) {
         if (value == null || value.length() > 45) return null;

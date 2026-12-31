@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import com.nexaluvia.api.security.ratelimit.RateLimitBackend;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -121,6 +123,7 @@ class CategoryControllerTest {
     @Import({ApiSecurityConfig.class, ApiInputExceptionHandler.class, CategoryController.class})
     static class WebConfig {
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }
+        @Bean @Primary RateLimitBackend testRateLimiter() { return (key, capacity) -> 0; }
         @Bean StubService categoryReadService() { return new StubService(); }
     }
 
