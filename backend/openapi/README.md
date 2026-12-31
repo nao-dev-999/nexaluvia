@@ -11,7 +11,7 @@ From `backend/`:
 ./gradlew :api:test
 ```
 
-MockMvc tests compare actual AP0001, AP0002 and AP0003 response status, media type, declared headers
+MockMvc tests compare actual AP0001–AP0003 and AP0008–AP0011 response status, media type, declared headers
 and JSON structure (including nullability) with the YAML. The test helper covers
 the schema constructs currently used by these APIs, not every OpenAPI feature.
 Add appropriate contract cases and extend the helper as new APIs are implemented.
@@ -26,4 +26,4 @@ npm run generate
 Commit the YAML and generated TypeScript types alongside any API contract change.
 API Contract CI validates the YAML, checks generated types for drift, and blocks
 backward-incompatible changes against the PR base contract (including the old JSON
-baseline during migration). The current contract contains AP0001, AP0002 and AP0003.
+baseline during migration). The current contract contains AP0001–AP0003 and AP0008–AP0011.

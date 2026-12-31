@@ -4,6 +4,38 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type CartAddRequest = {
+    skuCode: string;
+    quantity: number;
+};
+
+export type CartQuantityRequest = {
+    quantity: number;
+};
+
+export type CartItemResponse = {
+    cartItemId: number;
+    skuCode: string;
+    name: string;
+    imageKey: string | null;
+    color: string | null;
+    size: string | null;
+    amount: number;
+    quantity: number;
+    available: boolean;
+    unavailableCode: 'E1003' | 'E1005' | 'E1001' | null;
+    isReturnable: boolean;
+};
+
+export type CartResponse = {
+    cartId: string | null;
+    items: Array<CartItemResponse>;
+    itemTotal: number;
+    couponDiscount: number;
+    couponCode: string | null;
+    couponErrorCode: 'E3001' | 'E3002' | 'E3003' | null;
+};
+
 export type ApiErrorResponse = {
     code: string;
     fields: Array<FieldViolation>;
@@ -210,3 +242,193 @@ export type Ap0002Responses = {
 };
 
 export type Ap0002Response = Ap0002Responses[keyof Ap0002Responses];
+
+export type Ap0008Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/cart';
+};
+
+export type Ap0008Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0008Error = Ap0008Errors[keyof Ap0008Errors];
+
+export type Ap0008Responses = {
+    /**
+     * カート取得結果
+     */
+    200: CartResponse;
+};
+
+export type Ap0008Response = Ap0008Responses[keyof Ap0008Responses];
+
+export type Ap0009Data = {
+    body: CartAddRequest;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/cart/items';
+};
+
+export type Ap0009Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E1003、E1005
+     */
+    422: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0009Error = Ap0009Errors[keyof Ap0009Errors];
+
+export type Ap0009Responses = {
+    /**
+     * カート追加結果
+     */
+    201: CartResponse;
+};
+
+export type Ap0009Response = Ap0009Responses[keyof Ap0009Responses];
+
+export type Ap0011Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path: {
+        /**
+         * カート明細ID。不正なIDまたは所有者が異なる明細はE0004。
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/v1/cart/items/{id}';
+};
+
+export type Ap0011Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0011Error = Ap0011Errors[keyof Ap0011Errors];
+
+export type Ap0011Responses = {
+    /**
+     * カート削除結果
+     */
+    200: CartResponse;
+};
+
+export type Ap0011Response = Ap0011Responses[keyof Ap0011Responses];
+
+export type Ap0010Data = {
+    body: CartQuantityRequest;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path: {
+        /**
+         * カート明細ID。不正なIDまたは所有者が異なる明細はE0004。
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/v1/cart/items/{id}';
+};
+
+export type Ap0010Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E1005
+     */
+    422: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0010Error = Ap0010Errors[keyof Ap0010Errors];
+
+export type Ap0010Responses = {
+    /**
+     * カート変更結果
+     */
+    200: CartResponse;
+};
+
+export type Ap0010Response = Ap0010Responses[keyof Ap0010Responses];
