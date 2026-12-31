@@ -25,7 +25,7 @@ jobs:
       - name: Install pinned oasdiff
         run: |
           mkdir -p "$RUNNER_TEMP/oasdiff"
-          curl --fail --silent --show-error --location \
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz \
             --output "$RUNNER_TEMP/oasdiff.tar.gz"
           echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum -c -
