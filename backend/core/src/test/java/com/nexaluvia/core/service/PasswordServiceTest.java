@@ -5,8 +5,6 @@ import static com.nexaluvia.core.service.PasswordService.AccountType.MEMBER;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
@@ -14,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.nexaluvia.core.client.PasswordCompromiseChecker;
@@ -77,7 +76,7 @@ class PasswordServiceTest {
     @Test
     void unavailableLookupUsesDesignedWarningAndContinues() {
         var logger = (Logger) LoggerFactory.getLogger(BusinessAppLog.LOGGER);
-        var events = new ListAppender<ILoggingEvent>();
+        var events = LogTestSupport.appender();
         events.start();
         logger.addAppender(events);
         try {
@@ -87,7 +86,7 @@ class PasswordServiceTest {
             String hash = passwords.prepareNewPassword(MEMBER, FIXTURE);
             assertTrue(passwords.matches(FIXTURE, hash));
             assertEquals(1, events.list.size());
-            String message = events.list.getFirst().getFormattedMessage();
+            String message = LogTestSupport.json(events.list.getFirst()).toString();
             assertTrue(message.contains("漏えいパスワードを確認できない"));
             assertFalse(message.contains(FIXTURE));
             assertFalse(message.contains(hash));

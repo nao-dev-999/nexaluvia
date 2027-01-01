@@ -40,26 +40,40 @@ public final class IntegrationLog {
 
             builder.addKeyValue("logType", type);
 
-            // 呼び出し開始時のコンテキストを維持する。
-            if (context.traceId() != null
-                    && !context.traceId().equals(MDC.get("traceId"))) {
-                builder.addKeyValue("traceId", context.traceId());
+            // Use the captured context, not duplicate JSON keys from MDC and fluent pairs.
+            var previous = Context.capture();
+            try {
+                setContext(context);
+                fields.forEach((key, value) -> {
+                    if (!"message".equals(key)) {
+                        builder.addKeyValue(key, value);
+                    }
+                });
+                String message = switch (type) {
+                    case "app" -> (String) fields.get("message");
+                    case "external" -> "外部サービス呼び出し";
+                    default -> "DBアクセス";
+                };
+                builder.log(message);
+            } finally {
+                setContext(previous);
             }
-
-            if (context.apiId() != null
-                    && !context.apiId().equals(MDC.get("apiId"))) {
-                builder.addKeyValue("apiId", context.apiId());
-            }
-
-            fields.forEach((key, value) ->
-                    builder.addKeyValue(key, value));
-
-            builder.log("external".equals(type)
-                    ? "外部サービス呼び出し"
-                    : "DBアクセス");
 
         } catch (RuntimeException ignored) {
             // A logging failure must not change the operation's result.
+        }
+    }
+
+    private static void setContext(Context context) {
+        setMdc("traceId", context.traceId());
+        setMdc("apiId", context.apiId());
+    }
+
+    private static void setMdc(String key, String value) {
+        if (value == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, value);
         }
     }
 

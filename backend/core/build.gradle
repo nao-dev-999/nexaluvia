@@ -5,8 +5,8 @@ plugins {
 sourceSets {
     migration
     dbTest {
-        compileClasspath += sourceSets.main.output + sourceSets.migration.output
-        runtimeClasspath += sourceSets.main.output + sourceSets.migration.output
+        compileClasspath += sourceSets.main.output + sourceSets.migration.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.migration.output + sourceSets.test.output
     }
 }
 

@@ -4,12 +4,13 @@ logging:
       console: logstash
     json:
       exclude:
+        - "@timestamp"
         - "@version"
         - level_value
         - password
         - paymentToken
+      customizer: com.nexaluvia.api.config.JapanTimeLogCustomizer
       rename:
-        "[@timestamp]": time
         logger_name: loggerName
         thread_name: threadName
         stack_trace: stackTrace

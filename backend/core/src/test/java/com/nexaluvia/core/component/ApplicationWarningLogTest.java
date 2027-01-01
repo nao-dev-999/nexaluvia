@@ -13,12 +13,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import tools.jackson.databind.json.JsonMapper;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 
 class ApplicationWarningLogTest {
     private final Logger logger = (Logger) LoggerFactory.getLogger(BusinessAppLog.LOGGER);
-    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final ListAppender<ILoggingEvent> logs = LogTestSupport.appender();
 
     @BeforeEach
     void setup() {
@@ -45,13 +44,13 @@ class ApplicationWarningLogTest {
         }
         assertEquals(3, logs.list.size());
         for (var entry : logs.list) {
-            var json = mapper.readTree(entry.getFormattedMessage());
+            var json = LogTestSupport.json(entry);
             assertEquals(Level.WARN, entry.getLevel());
             assertEquals("WARN", json.get("level").asString());
             assertEquals("app", json.get("logType").asString());
             assertEquals("AP0021", json.get("apiId").asString());
             assertEquals("a".repeat(32), json.get("traceId").asString());
-            assertTrue(json.get("time").asString().endsWith("+09:00"));
+            assertNotNull(entry.getInstant()); // Console timestamp formatting is tested in the API module.
             assertEquals(getClass().getSimpleName(), json.get("logger").asString());
             assertEquals(IllegalStateException.class.getName(), json.get("error").get("type").asString());
             assertFalse(json.get("error").get("stackTrace").isEmpty());
@@ -84,7 +83,7 @@ class ApplicationWarningLogTest {
         assertTrue(logs.list.isEmpty());
         ApplicationWarningLog.responseTime(getClass(), id, limit + 1);
         assertEquals(1, logs.list.size());
-        var json = mapper.readTree(logs.list.getFirst().getFormattedMessage());
+        var json = LogTestSupport.json(logs.list.getFirst());
         assertEquals("WARN", json.get("level").asString());
         assertEquals(id, json.get("apiId").asString());
         assertTrue(json.get("error").isNull());

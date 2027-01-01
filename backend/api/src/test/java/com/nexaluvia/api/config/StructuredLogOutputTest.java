@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -16,11 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import com.nexaluvia.core.component.ApplicationWarningLog;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 class StructuredLogOutputTest {
 
     private static final JsonMapper MAPPER =
-            JsonMapper.builder().build();
+            JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
     private static final String API_ID = "AP0001";
 
@@ -106,7 +109,7 @@ class StructuredLogOutputTest {
         assertThat(json.path("elapsedMs").asLong())
                 .isEqualTo(120L);
 
-        // アクセスログにはlevelを出力しない。
+        // Spring Bootの構造化ログではアクセスログにもlevelが出力される。
         assertThat(json.path("level").asString()).isEqualTo("INFO");
     }
 
@@ -253,6 +256,21 @@ class StructuredLogOutputTest {
 
         assertThat(json.path("elapsedMs").asLong())
                 .isEqualTo(80L);
+    }
+
+    @Test
+    void outputsWarningInJapanTimeEvenWhenJvmUsesUtc(CapturedOutput output) {
+        TimeZone previous = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+            ApplicationWarningLog.responseTime(getClass(), API_ID, 1_500_000_000L);
+            JsonNode json = findLog(output, "app");
+            assertCommonFields(json, "app");
+            assertThat(json.path("message").asString()).isEqualTo("目標応答時間を超えた");
+            assertThat(json.path("level").asString()).isEqualTo("WARN");
+        } finally {
+            TimeZone.setDefault(previous);
+        }
     }
 
     @Test

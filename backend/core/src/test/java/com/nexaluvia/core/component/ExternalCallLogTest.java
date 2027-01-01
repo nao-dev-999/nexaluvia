@@ -15,13 +15,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import tools.jackson.databind.json.JsonMapper;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 
 class ExternalCallLogTest {
     private static final String ORDER = "2701050000001237";
     private final Logger logger = (Logger) LoggerFactory.getLogger(IntegrationLog.EXTERNAL_LOGGER);
-    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final ListAppender<ILoggingEvent> logs = LogTestSupport.appender();
 
     @BeforeEach
     void setup() {
@@ -61,6 +60,23 @@ class ExternalCallLogTest {
         assertEquals("tr_fixture", end.get("transactionId").asString());
         assertEquals(ORDER + "-auth", end.get("requestKey").asString());
         assertFalse(end.toString().contains("fixture-private-body"));
+    }
+
+    @Test
+    void endLogUsesCapturedContextAndRestoresCurrentMdc() {
+        ExternalCallLog.execute(new ExternalCallLog.Attempt(AUTHORIZE, ORDER, ORDER + "-auth", 0),
+                Set.of(), false, () -> {
+                    MDC.put("traceId", "b".repeat(32));
+                    MDC.put("apiId", "AP0003");
+                    return new ExternalCallLog.Reply<>(null, SUCCESS, 200, null, null, false);
+                });
+        assertEquals(2, logs.list.size());
+        assertEquals("a".repeat(32), log(1).get("traceId").asString());
+        assertEquals("AP0015", log(1).get("apiId").asString());
+        assertEquals("b".repeat(32), MDC.get("traceId"));
+        assertEquals("AP0003", MDC.get("apiId"));
+        assertTrue(logs.list.get(1).getKeyValuePairs().stream()
+                .noneMatch(pair -> "traceId".equals(pair.key) || "apiId".equals(pair.key)));
     }
 
     @Test
@@ -107,6 +123,6 @@ class ExternalCallLogTest {
     }
 
     private tools.jackson.databind.JsonNode log(int index) {
-        return mapper.readTree(logs.list.get(index).getFormattedMessage());
+        return LogTestSupport.json(logs.list.get(index));
     }
 }

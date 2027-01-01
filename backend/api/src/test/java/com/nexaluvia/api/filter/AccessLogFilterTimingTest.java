@@ -15,7 +15,6 @@ import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import com.nexaluvia.api.config.StructuredApiLog;
-import tools.jackson.databind.json.JsonMapper;
 
 class AccessLogFilterTimingTest {
     @Test
@@ -40,13 +39,12 @@ class AccessLogFilterTimingTest {
             assertEquals("outer", MDC.get("apiId"));
             assertEquals(1, access.list.size());
             assertEquals(1, app.list.size());
-            var mapper = JsonMapper.builder().build();
             var a = logFields(access.list.getFirst());
             var w = logFields(app.list.getFirst());
             assertEquals("AP0003", a.get("apiId"));
             assertEquals(a.get("apiId"), w.get("apiId"));
             assertEquals(a.get("traceId"), w.get("traceId"));
-            assertEquals(1500, a.get("elapsedMs"));
+            assertEquals(1500L, a.get("elapsedMs"));
             assertEquals("WARN", w.get("level"));
         } finally {
             MDC.remove("traceId");
