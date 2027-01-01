@@ -27,6 +27,8 @@ dependencies {
     testImplementation 'org.yaml:snakeyaml'
     testImplementation 'org.springframework:spring-test'
     testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-test'
+    testImplementation 'org.assertj:assertj-core'
 }
 
 // Re-run contract tests when the versioned YAML changes.

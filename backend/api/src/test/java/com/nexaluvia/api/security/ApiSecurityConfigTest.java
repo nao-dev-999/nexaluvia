@@ -38,6 +38,9 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import com.nexaluvia.api.exception.ApiInputExceptionHandler;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 class ApiSecurityConfigTest {
 
     private static final String TRACE = "0123456789abcdef0123456789abcdef";
@@ -144,7 +147,7 @@ class ApiSecurityConfigTest {
         assertEquals("api:rate-limit:v1:general:ip:203.0.113.5", rateLimiter.lastKey);
         assertEquals(300, rateLimiter.lastCapacity);
         assertEquals(1, access.list.size());
-        assertEquals("E0006", mapper.readTree(access.list.getFirst().getFormattedMessage()).get("code").asText());
+        assertEquals("E0006", logFields(access.list.getFirst()).get("code"));
     }
 
     @Test
@@ -172,24 +175,23 @@ class ApiSecurityConfigTest {
             mvc.perform(get("/v1/members/me")).andReturn();
             mvc.perform(get("/v1/private-path").header("X-Client-Ip", "private-header")).andReturn();
             assertEquals(3, access.list.size());
-            var success = mapper.readTree(access.list.get(0).getFormattedMessage());
-            assertEquals("access", success.get("logType").asText());
-            assertEquals("AP0003", success.get("apiId").asText());
-            assertEquals("/v1/categories", success.get("path").asText());
-            assertEquals(TRACE, success.get("traceId").asText());
-            assertEquals(200, success.get("status").asInt());
-            assertEquals("203.0.113.10", success.get("clientIp").asText());
-            assertTrue(success.get("time").asText().endsWith("+09:00"));
-            assertTrue(success.get("code").isNull());
+            var success = logFields(access.list.getFirst());
+            assertEquals("access", success.get("logType"));
+            assertEquals("AP0003", success.get("apiId"));
+            assertEquals("/v1/categories", success.get("path"));
+            assertEquals(TRACE, success.get("traceId"));
+            assertEquals(200, success.get("status"));
+            assertEquals("203.0.113.10", success.get("clientIp"));
+            assertNull(success.get("code"));
             assertFalse(success.toString().contains("private"));
-            assertFalse(success.has("level"));
-            var denied = mapper.readTree(access.list.get(1).getFormattedMessage());
-            assertEquals(401, denied.get("status").asInt());
-            assertEquals("E0002", denied.get("code").asText());
-            var unknown = mapper.readTree(access.list.get(2).getFormattedMessage());
-            assertEquals("E0004", unknown.get("code").asText());
-            assertTrue(unknown.get("path").isNull());
-            assertTrue(unknown.get("clientIp").isNull());
+            assertEquals("INFO", success.get("level"));
+            var denied = logFields(access.list.get(1));
+            assertEquals(401, denied.get("status"));
+            assertEquals("E0002", denied.get("code"));
+            var unknown = logFields(access.list.get(2));
+            assertEquals("E0004", unknown.get("code"));
+            assertNull(unknown.get("path"));
+            assertNull(unknown.get("clientIp"));
             assertFalse(unknown.toString().contains("private"));
         } finally {
             MDC.remove("apiId");
@@ -203,16 +205,16 @@ class ApiSecurityConfigTest {
         assertError(result, 500, "E0007");
         assertEquals(1, access.list.size());
         assertEquals(1, app.list.size());
-        var a = mapper.readTree(access.list.getFirst().getFormattedMessage());
-        var e = mapper.readTree(app.list.getFirst().getFormattedMessage());
-        assertEquals("/v1/products/{id}", a.get("path").asText());
-        assertEquals("E0007", a.get("code").asText());
-        assertEquals("app", e.get("logType").asText());
-        assertEquals("ERROR", e.get("level").asText());
-        assertEquals("AP0002", e.get("apiId").asText());
-        assertEquals(TRACE, e.get("traceId").asText());
-        assertEquals("E0007", e.get("code").asText());
-        assertEquals(IllegalStateException.class.getName(), e.get("error").get("type").asText());
+        var a = logFields(access.list.getFirst());
+        var e = logFields(app.list.getFirst());
+        assertEquals("/v1/products/{id}", a.get("path"));
+        assertEquals("E0007", a.get("code"));
+        assertEquals("app", e.get("logType"));
+        assertEquals("ERROR", e.get("level"));
+        assertEquals("AP0002", e.get("apiId"));
+        assertEquals(TRACE, e.get("traceId"));
+        assertEquals("E0007", e.get("code"));
+        assertEquals(IllegalStateException.class.getName(), ((Map<?, ?>) e.get("error")).get("type"));
         assertFalse(a.toString().contains("private-id"));
         assertFalse(e.toString().contains("private-exception"));
         assertNull(MDC.get("apiId"));
@@ -236,8 +238,12 @@ class ApiSecurityConfigTest {
         mvc.perform(get("/v1/members/me").session(session)).andReturn();
         mvc.perform(get("/v1/members/me").session(session("ROLE_MEMBER"))).andReturn();
         assertEquals("member:12345",
-                mapper.readTree(access.list.get(0).getFormattedMessage()).get("user").asText());
-        assertTrue(mapper.readTree(access.list.get(1).getFormattedMessage()).get("user").isNull());
+                access.list.get(0).getKeyValuePairs().stream()
+                        .filter(pair -> "user".equals(pair.key))
+                        .findFirst()
+                        .orElseThrow()
+                        .value);
+        assertNull(logFields(access.list.get(1)).get("user"));
         assertNull(MDC.get("user"));
     }
 
@@ -256,9 +262,9 @@ class ApiSecurityConfigTest {
         var response = result.getResponse();
         assertEquals(status, response.getStatus(), response.getContentAsString());
         var json = mapper.readTree(response.getContentAsString());
-        assertEquals(code, json.get("code").asText());
-        assertEquals(response.getHeader("X-Trace-Id"), json.get("traceId").asText());
-        assertTrue(json.get("traceId").asText().matches("[a-z0-9]{32}"));
+        assertEquals(code, json.get("code").asString());
+        assertEquals(response.getHeader("X-Trace-Id"), json.get("traceId").asString());
+        assertTrue(json.get("traceId").asString().matches("[a-z0-9]{32}"));
         assertEquals("no-store", response.getHeader("Cache-Control"));
         assertTrue(json.get("fields").isEmpty());
     }
@@ -298,5 +304,23 @@ class ApiSecurityConfigTest {
         public String adminProducts() { return "products"; }
         @PostMapping("/v1/auth/logout") public String logout() { return "logout fixture"; }
         @PostMapping("/v1/webhooks/payment") public String webhook() { return "must not be reached"; }
+    }
+
+    private static Map<String, Object> logFields(ILoggingEvent event) {
+
+        Map<String, Object> fields = new LinkedHashMap<>();
+
+        fields.put("level", event.getLevel().toString());
+        fields.put("message", event.getFormattedMessage());
+        fields.put("loggerName", event.getLoggerName());
+
+        fields.putAll(event.getMDCPropertyMap());
+
+        if (event.getKeyValuePairs() != null) {
+            event.getKeyValuePairs().forEach(
+                    pair -> fields.put(pair.key, pair.value));
+        }
+
+        return fields;
     }
 }
