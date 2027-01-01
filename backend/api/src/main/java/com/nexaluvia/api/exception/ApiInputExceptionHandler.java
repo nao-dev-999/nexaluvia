@@ -48,6 +48,12 @@ import com.nexaluvia.api.filter.RequestTracingFilter;
 @RestControllerAdvice
 public class ApiInputExceptionHandler {
 
+    private final ApiErrorResponses responses;
+
+    public ApiInputExceptionHandler(ApiErrorResponses responses) {
+        this.responses = responses;
+    }
+
     @ExceptionHandler(ApiValidationException.class)
     public ResponseEntity<ApiErrorResponse> handleAggregatedValidation(
             ApiValidationException exception, HttpServletRequest request) {
@@ -247,7 +253,7 @@ public class ApiInputExceptionHandler {
                 .contentType(MediaType.parseMediaType("application/json; charset=utf-8"))
                 .header(RequestTracingFilter.HEADER, traceId)
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(ApiErrorResponses.create(code, traceId, fields));
+                .body(responses.create(code, traceId, fields));
     }
 
 }

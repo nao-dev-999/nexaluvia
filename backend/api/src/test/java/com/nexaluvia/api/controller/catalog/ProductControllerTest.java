@@ -1,5 +1,6 @@
 package com.nexaluvia.api.controller.catalog;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,6 +41,7 @@ class ProductControllerTest {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.getEnvironment().setActiveProfiles("database");
+        ApiMessageTestSupport.configure(context);
         context.register(WebConfig.class);
         context.refresh();
         service = context.getBean(StubService.class);

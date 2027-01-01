@@ -1,5 +1,6 @@
 package com.nexaluvia.api.security;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -36,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import com.nexaluvia.api.exception.ApiInputExceptionHandler;
+import com.nexaluvia.api.exception.ApiErrorResponses;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
@@ -55,6 +57,9 @@ class ApiSecurityConfigTest {
     void setUp() {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
+        ApiMessageTestSupport.configure(context);
+        org.springframework.test.context.support.TestPropertySourceUtils.addInlinedPropertiesToEnvironment(
+                context, "nexaluvia.api.max-concurrent-requests=2");
         context.register(WebConfig.class);
         context.refresh();
         rateLimiter = context.getBean(TestRateLimiter.class);
@@ -73,6 +78,26 @@ class ApiSecurityConfigTest {
         access.stop();
         app.stop();
         context.close();
+    }
+
+    @Test
+    void configuredConcurrencyLimitIsSharedByApiAndWebhookChains() throws Exception {
+        var slots = context.getBean("apiRequestSlots", java.util.concurrent.Semaphore.class);
+        assertEquals(2, slots.availablePermits());
+        assertThrows(IllegalArgumentException.class, () -> new ApiSecurityConfig().apiRequestSlots(0));
+        assertTrue(slots.tryAcquire(2));
+        try {
+            var api = mvc.perform(get("/v1/categories")).andReturn();
+            assertEquals(503, api.getResponse().getStatus());
+            assertEquals("E0008", mapper.readTree(api.getResponse().getContentAsString()).path("code").asString());
+            var webhook = mvc.perform(post("/v1/webhooks/payment")).andReturn();
+            assertEquals(503, webhook.getResponse().getStatus());
+            assertEquals("E0008", mapper.readTree(webhook.getResponse().getContentAsString()).path("code").asString());
+            assertEquals(200, mvc.perform(get("/health")).andReturn().getResponse().getStatus());
+        } finally {
+            slots.release(2);
+        }
+        assertEquals(200, mvc.perform(get("/v1/categories")).andReturn().getResponse().getStatus());
     }
 
     @Test
@@ -274,7 +299,9 @@ class ApiSecurityConfigTest {
     @Import(ApiSecurityConfig.class)
     static class WebConfig {
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }
-        @Bean ApiInputExceptionHandler apiInputExceptionHandler() { return new ApiInputExceptionHandler(); }
+        @Bean ApiInputExceptionHandler apiInputExceptionHandler(ApiErrorResponses responses) {
+            return new ApiInputExceptionHandler(responses);
+        }
         @Bean @Primary TestRateLimiter testRateLimiter() { return new TestRateLimiter(); }
         @Bean FixtureController fixtureController() { return new FixtureController(); }
     }

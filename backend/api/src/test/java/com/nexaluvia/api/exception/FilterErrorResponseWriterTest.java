@@ -1,5 +1,6 @@
 package com.nexaluvia.api.exception;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class FilterErrorResponseWriterTest {
 
-    private final FilterErrorResponseWriter writer = new FilterErrorResponseWriter(JsonMapper.builder().build());
+    private final FilterErrorResponseWriter writer = new FilterErrorResponseWriter(JsonMapper.builder().build(), ApiMessageTestSupport.responses());
 
     @Test
     void unauthenticatedResponseUsesCommonEnvelopeAndTrace() throws Exception {

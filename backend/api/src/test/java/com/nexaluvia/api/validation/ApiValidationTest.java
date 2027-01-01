@@ -1,5 +1,6 @@
 package com.nexaluvia.api.validation;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,7 +34,7 @@ public class ApiValidationTest {
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).build();
     private final org.springframework.test.web.servlet.MockMvc mvc = MockMvcBuilders
             .standaloneSetup(new FixtureController())
-            .setControllerAdvice(new ApiInputExceptionHandler())
+            .setControllerAdvice(new ApiInputExceptionHandler(ApiMessageTestSupport.responses()))
             .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
             .addFilters(new RequestTracingFilter())
             .build();

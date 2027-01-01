@@ -3,17 +3,20 @@ package com.nexaluvia.api.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Locale;
-import java.util.ResourceBundle;
+import org.springframework.context.MessageSource;
+import org.springframework.stereotype.Component;
 import com.nexaluvia.api.exception.ApiErrorResponse.FieldViolation;
 
+@Component
 public final class ApiErrorResponses {
 
-    private static final ResourceBundle MESSAGES =
-            ResourceBundle.getBundle("api-errors", Locale.ROOT);
+    private final MessageSource messageSource;
 
     private static final String ATTRIBUTE = ApiErrorResponses.class.getName() + ".code";
 
-    private ApiErrorResponses() {}
+    public ApiErrorResponses(MessageSource messageSource) {
+        this.messageSource = messageSource;
+    }
 
     public static void recordCode(HttpServletRequest request, ApiErrorCode code) {
         request.setAttribute(ATTRIBUTE, code.code());
@@ -23,11 +26,11 @@ public final class ApiErrorResponses {
         return request.getAttribute(ATTRIBUTE) instanceof String code ? code : null;
     }
 
-    public static ApiErrorResponse create(
+    public ApiErrorResponse create(
             ApiErrorCode error, String traceId, List<FieldViolation> fields) {
         return new ApiErrorResponse(
                 error.code(),
-                MESSAGES.getString(error.code()),
+                messageSource.getMessage(error.code(), null, Locale.ROOT),
                 traceId,
                 error == ApiErrorCode.INVALID_REQUEST ? fields : List.of());
     }

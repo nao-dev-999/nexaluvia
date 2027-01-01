@@ -1,4 +1,25 @@
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 200
+      min-spare: 10
+    max-connections: 8192
+    accept-count: 100
+    connection-timeout: 20s
+    keep-alive-timeout: 60s
+    max-keep-alive-requests: 100
+    accesslog:
+      enabled: false
+
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  messages:
+    basename: api-errors
+    encoding: UTF-8
+    fallback-to-system-locale: false
   jpa:
     hibernate:
       ddl-auto: validate
@@ -12,6 +33,8 @@ spring:
       connect-timeout: 1s
 
 nexaluvia:
+  api:
+    max-concurrent-requests: 200
   datasource:
     writer:
       host: ${DB_WRITER_URL:}

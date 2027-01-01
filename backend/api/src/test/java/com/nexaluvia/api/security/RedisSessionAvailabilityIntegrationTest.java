@@ -1,5 +1,6 @@
 package com.nexaluvia.api.security;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.nexaluvia.api.exception.FilterErrorResponseWriter;
@@ -115,7 +116,7 @@ class RedisSessionAvailabilityIntegrationTest {
         var spring = new SessionRepositoryFilter<>(repo);
         spring.setHttpSessionIdResolver(new RealmSessionIdResolver());
         var security = new SecurityContextHolderFilter(new HttpSessionSecurityContextRepository());
-        var realm = new SessionRealmFilter(new FilterErrorResponseWriter(JsonMapper.builder().build()));
+        var realm = new SessionRealmFilter(new FilterErrorResponseWriter(JsonMapper.builder().build(), ApiMessageTestSupport.responses()));
         var req = new MockHttpServletRequest("GET", "/v1/categories");
         req.setServletPath("/v1/categories");
         req.setCookies(new Cookie("sessionId", id));

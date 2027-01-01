@@ -1,5 +1,6 @@
 package com.nexaluvia.api.filter;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.nexaluvia.api.exception.FilterErrorResponseWriter;
@@ -31,7 +32,7 @@ class RateLimitFilterTest {
         if (defect) throw new IllegalStateException("unexpected");
         if (offline) throw new RateLimitUnavailableException(new IllegalStateException("offline"));
         return wait;
-    }, new FilterErrorResponseWriter(mapper));
+    }, new FilterErrorResponseWriter(mapper, ApiMessageTestSupport.responses()));
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 

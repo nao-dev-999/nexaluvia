@@ -14,15 +14,17 @@ import tools.jackson.databind.json.JsonMapper;
 public final class FilterErrorResponseWriter {
 
     private final JsonMapper mapper;
+    private final ApiErrorResponses responses;
 
-    public FilterErrorResponseWriter(JsonMapper mapper) {
+    public FilterErrorResponseWriter(JsonMapper mapper, ApiErrorResponses responses) {
         this.mapper = mapper;
+        this.responses = responses;
     }
 
     public void write(HttpServletRequest request, HttpServletResponse response, ApiErrorCode error)
             throws IOException {
         String traceId = RequestTracingFilter.resolveTraceId(request);
-        ApiErrorResponse body = ApiErrorResponses.create(error, traceId, List.of());
+        ApiErrorResponse body = responses.create(error, traceId, List.of());
         ApiErrorResponses.recordCode(request, error);
         response.setStatus(error.status());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
