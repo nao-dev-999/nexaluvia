@@ -11,7 +11,7 @@ import com.nexaluvia.core.component.IntegrationLog;
 import com.nexaluvia.core.component.RepositorySqlContext;
 import com.nexaluvia.core.component.SqlLogSequence;
 import com.nexaluvia.core.component.SqlLoggingDataSource;
-import tools.jackson.databind.json.JsonMapper;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 import org.hibernate.Session;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class CategoryRepositoryTest {
                 var repository = repositoryFactory.getRepository(CategoryRepository.class);
                 var service = new CategoryQueryService(repository);
                 var logger = (Logger) LoggerFactory.getLogger(IntegrationLog.DB_LOGGER);
-                var logs = new ListAppender<ILoggingEvent>();
+                var logs = LogTestSupport.appender();
                 logs.start();
                 logger.addAppender(logs);
                 MDC.put("traceId", "a".repeat(32));
@@ -79,10 +79,9 @@ class CategoryRepositoryTest {
         assertTrue(customer.contains(active));
         assertFalse(customer.stream().anyMatch(List.of(inactive, hidden, deleted, orphan)::contains));
         assertEquals(2, logs.list.size(), "one record per actual SELECT");
-        var mapper = JsonMapper.builder().build();
         for (int i = 0; i < logs.list.size(); i++) {
             var event = logs.list.get(i);
-            var log = mapper.readTree(event.getFormattedMessage());
+            var log = LogTestSupport.json(event);
             assertEquals(i + 1, log.get("sqlSequence").asLong());
             assertTrue(log.get("sql").asString().contains("ec.categories"));
             assertTrue(log.get("fetchElapsedMs").isIntegralNumber());
@@ -94,7 +93,7 @@ class CategoryRepositoryTest {
             assertEquals("AP0003", log.get("apiId").asString());
             assertEquals("a".repeat(32), log.get("traceId").asString());
             assertTrue(log.get("sqlState").isNull());
-            assertFalse(event.getFormattedMessage().contains("Test category"));
+            assertFalse(log.toString().contains("Test category"));
         }
         assertNull(MDC.get("sqlId"));
     }

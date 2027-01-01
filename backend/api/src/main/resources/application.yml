@@ -1,0 +1,23 @@
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      exclude:
+        - "@timestamp"
+        - "@version"
+        - level_value
+        - password
+        - paymentToken
+      customizer: com.nexaluvia.api.config.JapanTimeLogCustomizer
+      rename:
+        logger_name: loggerName
+        thread_name: threadName
+        stack_trace: stackTrace
+  level:
+    root: INFO
+    nexaluvia:
+      access: INFO
+      app: INFO
+      db: INFO
+      external: INFO

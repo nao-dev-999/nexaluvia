@@ -4,8 +4,6 @@ import static com.nexaluvia.core.service.OperationAuditService.Operation.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import jakarta.persistence.EntityManagerFactory;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -37,7 +35,7 @@ import com.nexaluvia.core.component.OperationAuditContext;
 import com.nexaluvia.core.entity.OperationLog;
 import com.nexaluvia.core.repository.OperationLogRepository;
 import com.nexaluvia.core.service.OperationAuditService;
-import tools.jackson.databind.json.JsonMapper;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 
 class OperationAuditServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-29T07:00:00Z");
@@ -144,7 +142,7 @@ class OperationAuditServiceTest {
     @Test
     void businessLogIsEmittedOnlyOnCommitAndCapturesTrace() {
         var logger = (Logger) LoggerFactory.getLogger(BusinessAppLog.LOGGER);
-        var events = new ListAppender<ILoggingEvent>();
+        var events = LogTestSupport.appender();
         events.start();
         logger.addAppender(events);
         MDC.put("traceId", "a".repeat(32));
@@ -163,7 +161,7 @@ class OperationAuditServiceTest {
                 assertTrue(events.list.isEmpty());
             });
             assertEquals(1, events.list.size());
-            var json = JsonMapper.builder().build().readTree(events.list.getFirst().getFormattedMessage());
+            var json = LogTestSupport.json(events.list.getFirst());
             assertEquals("app", json.get("logType").asString());
             assertEquals("INFO", json.get("level").asString());
             assertEquals("AP0050", json.get("apiId").asString());

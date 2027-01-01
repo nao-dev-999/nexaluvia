@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -12,7 +15,6 @@ import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import com.nexaluvia.api.config.StructuredApiLog;
-import tools.jackson.databind.json.JsonMapper;
 
 class AccessLogFilterTimingTest {
     @Test
@@ -37,14 +39,13 @@ class AccessLogFilterTimingTest {
             assertEquals("outer", MDC.get("apiId"));
             assertEquals(1, access.list.size());
             assertEquals(1, app.list.size());
-            var mapper = JsonMapper.builder().build();
-            var a = mapper.readTree(access.list.getFirst().getFormattedMessage());
-            var w = mapper.readTree(app.list.getFirst().getFormattedMessage());
-            assertEquals("AP0003", a.get("apiId").asText());
+            var a = logFields(access.list.getFirst());
+            var w = logFields(app.list.getFirst());
+            assertEquals("AP0003", a.get("apiId"));
             assertEquals(a.get("apiId"), w.get("apiId"));
             assertEquals(a.get("traceId"), w.get("traceId"));
-            assertEquals(1500, a.get("elapsedMs").asInt());
-            assertEquals("WARN", w.get("level").asText());
+            assertEquals(1500L, a.get("elapsedMs"));
+            assertEquals("WARN", w.get("level"));
         } finally {
             MDC.remove("traceId");
             MDC.remove("apiId");
@@ -53,5 +54,23 @@ class AccessLogFilterTimingTest {
             access.stop();
             app.stop();
         }
+    }
+
+    private static Map<String, Object> logFields(ILoggingEvent event) {
+
+        Map<String, Object> fields = new LinkedHashMap<>();
+
+        fields.put("level", event.getLevel().toString());
+        fields.put("message", event.getFormattedMessage());
+        fields.put("loggerName", event.getLoggerName());
+
+        fields.putAll(event.getMDCPropertyMap());
+
+        if (event.getKeyValuePairs() != null) {
+            event.getKeyValuePairs().forEach(
+                    pair -> fields.put(pair.key, pair.value));
+        }
+
+        return fields;
     }
 }

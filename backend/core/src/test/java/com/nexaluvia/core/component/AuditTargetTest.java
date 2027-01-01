@@ -3,13 +3,11 @@ package com.nexaluvia.core.component;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.json.JsonMapper;
+import com.nexaluvia.core.testsupport.LogTestSupport;
 
 class AuditTargetTest {
     @Test
@@ -30,13 +28,13 @@ class AuditTargetTest {
     @Test
     void sessionInfoUsesFixedEventAndDoesNotAcceptOtherBusinessEvents() {
         var logger = (Logger) LoggerFactory.getLogger(BusinessAppLog.LOGGER);
-        var logs = new ListAppender<ILoggingEvent>();
+        var logs = LogTestSupport.appender();
         logs.start();
         logger.addAppender(logs);
         try {
             BusinessAppLog.completedSessionEvent(getClass(), BusinessAppLog.Event.LOGIN, AuditTarget.id(7));
             assertEquals(1, logs.list.size());
-            var json = JsonMapper.builder().build().readTree(logs.list.getFirst().getFormattedMessage());
+            var json = LogTestSupport.json(logs.list.getFirst());
             assertEquals("INFO", json.get("level").asString());
             assertEquals("ログインした", json.get("message").asString());
             assertEquals("7", json.get("target").asString());
