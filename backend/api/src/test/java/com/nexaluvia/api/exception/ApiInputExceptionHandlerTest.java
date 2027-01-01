@@ -1,5 +1,6 @@
 package com.nexaluvia.api.exception;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,7 +24,7 @@ import com.nexaluvia.api.filter.RequestTracingFilter;
 class ApiInputExceptionHandlerTest {
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new TestController())
-            .setControllerAdvice(new ApiInputExceptionHandler())
+            .setControllerAdvice(new ApiInputExceptionHandler(ApiMessageTestSupport.responses()))
             .addFilters(new RequestTracingFilter())
             .build();
 

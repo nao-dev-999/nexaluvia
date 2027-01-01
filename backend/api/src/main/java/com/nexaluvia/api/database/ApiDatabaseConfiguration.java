@@ -27,6 +27,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -45,6 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("database")
+@EnableConfigurationProperties(ApiDatabaseProperties.class)
 @EnableScheduling
 @EnableTransactionManagement
 @Import(OperationAuditContext.class)
@@ -59,28 +61,32 @@ class ApiDatabaseConfiguration {
 
     @Bean(destroyMethod = "close")
     @Profile("!local-development")
-    HikariDataSource writerPool(@Value("${DB_WRITER_URL}") String host, @Value("${DB_SECRET_ID}") String secret,
-            @Value("${DB_WRITER_POOL_SIZE:10}") int size, SecretsManagerClient databaseSecrets, JsonMapper mapper) {
-        return pool("writer", size, false, new RotatingPostgresDataSource(host, secret, databaseSecrets, mapper));
+    HikariDataSource writerPool(ApiDatabaseProperties properties, @Value("${DB_SECRET_ID}") String secret,
+            SecretsManagerClient databaseSecrets, JsonMapper mapper) {
+        return pool("writer", properties.writer().maximumPoolSize(), false,
+                new RotatingPostgresDataSource(properties.writer().host(), secret, databaseSecrets, mapper),
+                properties.hikari());
     }
 
     @Bean(destroyMethod = "close")
     @Profile("!local-development")
-    HikariDataSource readerPool(@Value("${DB_READER_URL}") String host, @Value("${DB_SECRET_ID}") String secret,
-            @Value("${DB_READER_POOL_SIZE:5}") int size, SecretsManagerClient databaseSecrets, JsonMapper mapper) {
-        return pool("reader", size, true, new RotatingPostgresDataSource(host, secret, databaseSecrets, mapper));
+    HikariDataSource readerPool(ApiDatabaseProperties properties, @Value("${DB_SECRET_ID}") String secret,
+            SecretsManagerClient databaseSecrets, JsonMapper mapper) {
+        return pool("reader", properties.reader().maximumPoolSize(), true,
+                new RotatingPostgresDataSource(properties.reader().host(), secret, databaseSecrets, mapper),
+                properties.hikari());
     }
 
     @Bean(name = "writerPool", destroyMethod = "close")
     @Profile("local-development")
-    HikariDataSource localWriterPool(@Value("${LOCAL_DB_PASSWORD}") String password) {
-        return pool("writer", 2, false, localSource(password));
+    HikariDataSource localWriterPool(ApiDatabaseProperties properties, @Value("${LOCAL_DB_PASSWORD}") String password) {
+        return pool("writer", properties.writer().maximumPoolSize(), false, localSource(password), properties.hikari());
     }
 
     @Bean(name = "readerPool", destroyMethod = "close")
     @Profile("local-development")
-    HikariDataSource localReaderPool(@Value("${LOCAL_DB_PASSWORD}") String password) {
-        return pool("reader", 2, true, localSource(password));
+    HikariDataSource localReaderPool(ApiDatabaseProperties properties, @Value("${LOCAL_DB_PASSWORD}") String password) {
+        return pool("reader", properties.reader().maximumPoolSize(), true, localSource(password), properties.hikari());
     }
 
     static DataSource localSource(String password) {
@@ -92,7 +98,13 @@ class ApiDatabaseConfiguration {
                 "ec_migration", password);
     }
 
-    static HikariDataSource pool(String name, int size, boolean readOnly, DataSource source) {
+    static HikariDataSource pool(String name, int size, boolean readOnly, DataSource source,
+            ApiDatabaseProperties.Hikari settings) {
+        return new HikariDataSource(poolConfig(name, size, readOnly, source, settings));
+    }
+
+    static HikariConfig poolConfig(String name, int size, boolean readOnly, DataSource source,
+            ApiDatabaseProperties.Hikari settings) {
         if (size <= 0) {
             throw new IllegalArgumentException("Pool size must be positive");
         }
@@ -101,13 +113,13 @@ class ApiDatabaseConfiguration {
         config.setDataSource(source);
         config.setMaximumPoolSize(size);
         config.setMinimumIdle(size);
-        config.setConnectionTimeout(1000);
-        config.setValidationTimeout(500);
-        config.setMaxLifetime(Duration.ofMinutes(30).toMillis());
-        config.setKeepaliveTime(Duration.ofMinutes(2).toMillis());
-        config.setLeakDetectionThreshold(10000);
+        config.setConnectionTimeout(settings.connectionTimeout().toMillis());
+        config.setValidationTimeout(settings.validationTimeout().toMillis());
+        config.setMaxLifetime(settings.maxLifetime().toMillis());
+        config.setKeepaliveTime(settings.keepaliveTime().toMillis());
+        config.setLeakDetectionThreshold(settings.leakDetectionThreshold().toMillis());
         config.setReadOnly(readOnly);
-        return new HikariDataSource(config);
+        return config;
     }
 
     @Bean
@@ -128,12 +140,17 @@ class ApiDatabaseConfiguration {
     }
 
     @Bean
-    LocalContainerEntityManagerFactoryBean entityManagerFactory(@Qualifier("dataSource") DataSource source) {
+    LocalContainerEntityManagerFactoryBean entityManagerFactory(@Qualifier("dataSource") DataSource source,
+            @Value("${spring.jpa.hibernate.ddl-auto}") String ddlAuto) {
+        // Flyway owns schema changes; never let Hibernate create, update, or drop it.
+        if (!"validate".equals(ddlAuto)) {
+            throw new IllegalArgumentException("JPA ddl-auto must be validate");
+        }
         var factory = new LocalContainerEntityManagerFactoryBean();
         factory.setDataSource(source);
         factory.setPackagesToScan("com.nexaluvia.core.entity");
         factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-        factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "validate"));
+        factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", ddlAuto));
         return factory;
     }
 

@@ -1,5 +1,6 @@
 package com.nexaluvia.api.exception;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -28,7 +29,7 @@ public class ApiExceptionMappingTest {
     private static final String TRACE = "0123456789abcdef0123456789abcdef";
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new Fixture())
-            .setControllerAdvice(new ApiInputExceptionHandler())
+            .setControllerAdvice(new ApiInputExceptionHandler(ApiMessageTestSupport.responses()))
             .addFilters(new RequestTracingFilter()).build();
 
     @Test

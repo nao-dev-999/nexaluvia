@@ -58,16 +58,11 @@ resource "aws_ecs_task_definition" "main" {
       DB_WRITER_URL           = var.endpoints.database
       DB_READER_URL           = try(var.endpoints.database_reader, "")
       DB_SECRET_ID            = lookup(var.runtime_db_secret_arns, "api", "")
-      DB_WRITER_POOL_SIZE     = "10"
-      DB_READER_POOL_SIZE     = "5"
       } : {}, var.local_screen_maintenance_enabled && contains(["api", "www"], each.key) ? {
       NEXALUVIA_SCREEN_MAINTENANCE_ENABLED = "true"
       } : {}, var.local_screen_maintenance_enabled && each.key == "api" ? {
-      SPRING_DATA_REDIS_HOST            = var.endpoints.cache
-      SPRING_DATA_REDIS_PORT            = "6379"
-      SPRING_DATA_REDIS_SSL_ENABLED     = "true"
-      SPRING_DATA_REDIS_TIMEOUT         = "1s"
-      SPRING_DATA_REDIS_CONNECT_TIMEOUT = "1s"
+      SPRING_DATA_REDIS_HOST        = var.endpoints.cache
+      SPRING_DATA_REDIS_SSL_ENABLED = "true"
     } : {}) : { name = k, value = v }]
     secrets          = [for k, v in lookup(var.secret_arns, each.key, {}) : { name = k, valueFrom = v }]
     logConfiguration = var.local_app_log_configuration[each.key]

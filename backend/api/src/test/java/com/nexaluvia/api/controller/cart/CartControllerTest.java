@@ -1,5 +1,6 @@
 package com.nexaluvia.api.controller.cart;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
@@ -35,7 +36,7 @@ class CartControllerTest {
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).build();
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new CartController(service))
-            .setControllerAdvice(new ApiInputExceptionHandler())
+            .setControllerAdvice(new ApiInputExceptionHandler(ApiMessageTestSupport.responses()))
             .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
             .addFilters(new RequestTracingFilter()).build();
 

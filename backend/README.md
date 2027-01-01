@@ -33,6 +33,18 @@ cd backend
 APIエンドポイント、認証の実装、バッチジョブ、OpenAPI は未実装。バッチの起動は誤実行防止のため失敗させる。API を公開・デプロイする段階ではない。
 ArchUnit は現在存在するモジュールの依存方向を確認する。Controller と Service の規則は該当クラスが追加されてから実際の検証対象となる。
 
+## API 設定
+
+- 共通設定は `api/src/main/resources/application.yml`（Tomcat、シャットダウン、HikariCP、JPA、Redis、メッセージ、ログ）に集約する。
+- Tomcat のアクセスログは既存の構造化アクセスログとの重複を避けるため無効化する。Tomcat の接続開始待ち・Keep-Alive・シャットダウン待ち時間は性能検証で見直す。
+- APIタスク単位で `nexaluvia.api.max-concurrent-requests` の上限を共有する（通常API・Webhook）。ヘルスチェックは対象外。
+- エラーメッセージは Spring Boot の MessageSource（`api-errors.properties`、UTF-8、システムロケールへのフォールバックなし）で取得し、MVC例外応答とフィルター応答で同じBeanを利用する。
+- DataSource は `database` プロファイルで有効化し、Writer / Reader のルーティングと SQL ログ、Secrets Manager による認証情報取得は Java で行う。
+- 実環境の DB 接続先は `DB_WRITER_URL` / `DB_READER_URL`（ホスト名）、Secret ARN は `DB_SECRET_ID` を注入する。必要に応じて従来の `DB_WRITER_POOL_SIZE` / `DB_READER_POOL_SIZE` で上書きできる。
+- ローカル開発は `application-local-development.yml` で各プールを2接続にする。固定の Compose 用 DB 接続先と `LOCAL_DB_PASSWORD` を使用する。
+- JPA は `spring.jpa.hibernate.ddl-auto: validate` のみ許可する。スキーマ変更は Flyway の独立実行で行う。
+- Redis は Spring Boot の自動構成を使用する。接続先、TLS、必要な認証情報は `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_SSL_ENABLED` / `SPRING_DATA_REDIS_USERNAME` / `SPRING_DATA_REDIS_PASSWORD` で注入する。セッションを有効にする `redis-session` プロファイルおよび AWS の既存有効化条件はこの設定整理では変更しない。
+
 ## DB 開発基盤
 
 PostgreSQL 17 は設計上の仮値に合わせたローカル・CI 用です。AWS の Aurora バージョンは未確定。

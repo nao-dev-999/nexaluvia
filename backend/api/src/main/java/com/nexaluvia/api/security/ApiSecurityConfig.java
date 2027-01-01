@@ -3,6 +3,7 @@ package com.nexaluvia.api.security;
 import java.util.concurrent.Semaphore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import com.nexaluvia.api.security.ratelimit.RateLimitBackend;
@@ -24,6 +25,7 @@ import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import com.nexaluvia.api.exception.ApiErrorCode;
+import com.nexaluvia.api.exception.ApiErrorResponses;
 import com.nexaluvia.api.exception.FilterErrorResponseWriter;
 import com.nexaluvia.api.filter.KnownRouteFilter;
 import com.nexaluvia.api.filter.ConcurrencyLimitFilter;
@@ -58,8 +60,8 @@ public class ApiSecurityConfig {
     }
 
     @Bean
-    FilterErrorResponseWriter filterErrorResponseWriter(JsonMapper mapper) {
-        return new FilterErrorResponseWriter(mapper);
+    FilterErrorResponseWriter filterErrorResponseWriter(JsonMapper mapper, ApiErrorResponses responses) {
+        return new FilterErrorResponseWriter(mapper, responses);
     }
 
     @Bean(destroyMethod = "close")
@@ -67,13 +69,19 @@ public class ApiSecurityConfig {
         return new RedisRateLimiter(redis);
     }
 
-    private final Semaphore requestSlots = new Semaphore(200);
+    @Bean
+    Semaphore apiRequestSlots(@Value("${nexaluvia.api.max-concurrent-requests}") int maxConcurrentRequests) {
+        if (maxConcurrentRequests <= 0) {
+            throw new IllegalArgumentException("Maximum concurrent API requests must be positive");
+        }
+        return new Semaphore(maxConcurrentRequests);
+    }
 
     @Bean
     @Order(1)
     SecurityFilterChain webhookSecurity(HttpSecurity http, FilterErrorResponseWriter errors,
-            RateLimitBackend rateLimiter) throws Exception {
-        common(http, errors, rateLimiter);
+            RateLimitBackend rateLimiter, @Qualifier("apiRequestSlots") Semaphore requestSlots) throws Exception {
+        common(http, errors, rateLimiter, requestSlots);
         return http
                 .securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/v1/webhooks/**"))
                 .securityContext(context -> context
@@ -88,8 +96,9 @@ public class ApiSecurityConfig {
     @Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, FilterErrorResponseWriter errors,
             ObjectProvider<StringRedisTemplate> redis, RateLimitBackend rateLimiter,
-            @Value("${NEXALUVIA_SCREEN_MAINTENANCE_ENABLED:false}") boolean screenMaintenance) throws Exception {
-        common(http, errors, rateLimiter);
+            @Value("${NEXALUVIA_SCREEN_MAINTENANCE_ENABLED:false}") boolean screenMaintenance,
+            @Qualifier("apiRequestSlots") Semaphore requestSlots) throws Exception {
+        common(http, errors, rateLimiter, requestSlots);
         if (screenMaintenance) {
             http.addFilterAfter(new ScreenMaintenanceFilter(
                     () -> "1".equals(redis.getObject().opsForValue().get(ScreenMaintenanceFilter.KEY)), errors),
@@ -109,7 +118,8 @@ public class ApiSecurityConfig {
                 .build();
     }
 
-    private void common(HttpSecurity http, FilterErrorResponseWriter errors, RateLimitBackend rateLimiter) throws Exception {
+    private void common(HttpSecurity http, FilterErrorResponseWriter errors, RateLimitBackend rateLimiter,
+            Semaphore requestSlots) throws Exception {
         // The API is intended to be reached through a BFF; origin/CSRF checks belong there.
         // Do not expose cookie-authenticated API endpoints directly to browsers.
         http.csrf(AbstractHttpConfigurer::disable)

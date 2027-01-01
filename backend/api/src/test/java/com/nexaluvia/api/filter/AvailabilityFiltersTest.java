@@ -1,5 +1,6 @@
 package com.nexaluvia.api.filter;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import java.util.concurrent.Semaphore;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AvailabilityFiltersTest {
-    private final FilterErrorResponseWriter errors = new FilterErrorResponseWriter(JsonMapper.builder().build());
+    private final FilterErrorResponseWriter errors = new FilterErrorResponseWriter(JsonMapper.builder().build(), ApiMessageTestSupport.responses());
 
     @Test
     void rejectsOverloadAndNeverCountsHealth() throws Exception {

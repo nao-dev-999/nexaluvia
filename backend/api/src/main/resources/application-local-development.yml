@@ -1,0 +1,7 @@
+# Local Compose only; the fixed JDBC destination and local credentials remain in Java.
+nexaluvia:
+  datasource:
+    writer:
+      maximum-pool-size: 2
+    reader:
+      maximum-pool-size: 2

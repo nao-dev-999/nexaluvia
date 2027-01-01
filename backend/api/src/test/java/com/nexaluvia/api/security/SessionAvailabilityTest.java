@@ -1,11 +1,13 @@
 package com.nexaluvia.api.security;
 
+import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.nexaluvia.api.exception.ApiInputExceptionHandler;
+import com.nexaluvia.api.exception.ApiErrorResponses;
 import com.nexaluvia.api.exception.FilterErrorResponseWriter;
 import com.nexaluvia.api.security.ratelimit.RateLimitBackend;
 import jakarta.servlet.http.Cookie;
@@ -52,6 +54,7 @@ class SessionAvailabilityTest {
     void setUp() {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
+        ApiMessageTestSupport.configure(context);
         context.register(WebConfig.class);
         context.refresh();
         controller = context.getBean(FixtureController.class);
@@ -152,7 +155,7 @@ class SessionAvailabilityTest {
         });
         var request = new MockHttpServletRequest("GET", "/v1/categories");
         var response = new MockHttpServletResponse();
-        new SessionRealmFilter(new FilterErrorResponseWriter(mapper)).doFilter(request, response, (req, res) ->
+        new SessionRealmFilter(new FilterErrorResponseWriter(mapper, ApiMessageTestSupport.responses())).doFilter(request, response, (req, res) ->
                 assertNull(SecurityContextHolder.getContext().getAuthentication()));
         assertEquals(1, resolutions.get());
         assertEquals(200, response.getStatus());
@@ -201,7 +204,9 @@ class SessionAvailabilityTest {
     @Import(ApiSecurityConfig.class)
     static class WebConfig {
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }
-        @Bean ApiInputExceptionHandler apiInputExceptionHandler() { return new ApiInputExceptionHandler(); }
+        @Bean ApiInputExceptionHandler apiInputExceptionHandler(ApiErrorResponses responses) {
+            return new ApiInputExceptionHandler(responses);
+        }
         @Bean @Primary RateLimitBackend fakeLimiter() { return (key, capacity) -> 0; }
         @Bean FixtureController fixtureController() { return new FixtureController(); }
     }
