@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.nexaluvia.core.client.delivery.DeliveryGateway;
 import com.nexaluvia.core.exception.BusinessException;
 import com.nexaluvia.core.exception.ExternalApiException;
-import com.nexaluvia.core.repository.OrderDetailRepository.Shipment;
 import com.nexaluvia.core.service.order.OrderDetailQueryService;
 import com.nexaluvia.core.service.order.OrderDetailQueryService.Detail;
+import com.nexaluvia.core.service.order.OrderDetailQueryService.ShipmentView;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -28,7 +28,7 @@ class OrderDetailApplicationServiceTest {
 
     @Test
     void trackingErrorDoesNotFailOrderDetail() {
-        var service = service(new Shipment("10", "TRACK", NOW), failing);
+        var service = service(new ShipmentView("10", "TRACK", NOW), failing);
         assertNull(service.detail(42, "ORDER").deliveryStatus());
         assertEquals(1, calls.get());
     }
@@ -36,7 +36,7 @@ class OrderDetailApplicationServiceTest {
     @Test
     void trackingIsNotCalledWhenMissingOrOrderNotOwned() {
         assertNull(service(null, failing).detail(42, "ORDER").deliveryStatus());
-        assertNull(service(new Shipment("10", "", NOW), failing).detail(42, "ORDER").deliveryStatus());
+        assertNull(service(new ShipmentView("10", "", NOW), failing).detail(42, "ORDER").deliveryStatus());
         var query = new OrderDetailQueryService(null) {
             @Override public Detail detail(long memberId, String orderNo, Instant now) {
                 throw new BusinessException("E0004");
@@ -49,11 +49,11 @@ class OrderDetailApplicationServiceTest {
 
     @Test
     void successfulTrackingResultIsReturned() {
-        assertEquals("配送中", service(new Shipment("10", "TRACK", NOW), (c, t) -> "配送中")
+        assertEquals("配送中", service(new ShipmentView("10", "TRACK", NOW), (c, t) -> "配送中")
                 .detail(42, "ORDER").deliveryStatus());
     }
 
-    private OrderDetailApplicationService service(Shipment shipment, DeliveryGateway gateway) {
+    private OrderDetailApplicationService service(ShipmentView shipment, DeliveryGateway gateway) {
         var query = new OrderDetailQueryService(null) {
             @Override public Detail detail(long memberId, String orderNo, Instant now) {
                 assertEquals(42, memberId);

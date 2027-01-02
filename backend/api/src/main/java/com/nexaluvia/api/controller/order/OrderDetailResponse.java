@@ -24,14 +24,15 @@ public record OrderDetailResponse(String orderNo, String statusCode, String orde
         var detail = result.detail();
         var order = detail.order();
         var shipment = detail.shipment();
-        var items = detail.items().stream().map(i -> new Item(i.item().orderItemId(), i.item().productId(),
-                i.item().productName(), i.item().unitPrice(), i.item().taxRate(), i.item().quantity(),
+        var items = detail.items().stream().map(i -> new Item(i.orderItemId(), i.productId(),
+                i.productName(), i.unitPrice(), i.taxRate(), i.quantity(),
                 i.returnableQuantity())).toList();
         var returns = detail.returns().stream().map(r -> new Return(r.returnId(), r.statusCode(),
                 time(r.requestedAt()), r.refundAmount(), r.items().stream()
                         .map(i -> new ReturnItem(i.orderItemId(), i.productName(), i.quantity())).toList())).toList();
         return new OrderDetailResponse(order.orderNo(), order.statusCode(), time(order.orderedAt()),
-                order.recipientName(), order.shipAddress(), order.deliveryDate() == null ? null : order.deliveryDate().toString(), items, order.itemTotal(),
+                order.recipientName(), order.shipAddress(),
+                order.deliveryDate() == null ? null : order.deliveryDate().toString(), items, order.itemTotal(),
                 order.couponDiscount(), order.shippingFee(), order.pointUsed(), order.payTotal(), order.taxTotal(),
                 shipment == null ? null : shipment.trackingNo(), shipment == null ? null : time(shipment.shippedAt()),
                 result.deliveryStatus(), detail.canCancel(), detail.canReturn(), returns);

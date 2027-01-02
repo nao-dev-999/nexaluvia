@@ -11,7 +11,6 @@ import com.nexaluvia.api.service.order.OrderDetailApplicationService;
 import com.nexaluvia.api.service.order.OrderDetailApplicationService.Result;
 import com.nexaluvia.api.testsupport.ApiMessageTestSupport;
 import com.nexaluvia.core.exception.BusinessException;
-import com.nexaluvia.core.repository.OrderDetailRepository.*;
 import com.nexaluvia.core.service.order.OrderDetailQueryService.*;
 import java.time.Instant;
 import java.util.List;
@@ -32,10 +31,10 @@ class OrderDetailControllerTest {
             @Override public Result detail(long memberId, String orderNo) {
                 assertEquals(42, memberId);
                 if (!NO.equals(orderNo)) throw new BusinessException("E0004");
-                var order = new Order(1, NO, "40", NOW, "Recipient", "Address", null, 100, 0, 0, 0, 100, 9);
-                var item = new DetailItem(new Item(2, 3, "Snapshot", 100, 10, 2, true), 1);
-                var history = new ReturnDetail(4, "10", NOW, null, List.of(new ReturnItem(4, 2, "Snapshot", 1)));
-                return new Result(new Detail(order, List.of(item), new Shipment("10", "TRACK", NOW),
+                var order = new OrderView(NO, "40", NOW, "Recipient", "Address", null, 100, 0, 0, 0, 100, 9);
+                var item = new DetailItem(2, 3, "Snapshot", 100, 10, 2, 1);
+                var history = new ReturnDetail(4, "10", NOW, null, List.of(new ReturnItemView(2, "Snapshot", 1)));
+                return new Result(new Detail(order, List.of(item), new ShipmentView("10", "TRACK", NOW),
                         false, true, List.of(history)), null);
             }
         };

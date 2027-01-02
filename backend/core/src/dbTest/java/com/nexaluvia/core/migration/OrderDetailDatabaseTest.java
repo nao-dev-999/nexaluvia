@@ -58,8 +58,8 @@ class OrderDetailDatabaseTest {
 
                 var service = new OrderDetailQueryService(new OrderDetailRepository(jdbc));
                 var detail = service.detail(member, no, NOW);
-                assertEquals(product, detail.items().getFirst().item().productId());
-                assertEquals("Purchased name", detail.items().getFirst().item().productName());
+                assertEquals(product, detail.items().getFirst().productId());
+                assertEquals("Purchased name", detail.items().getFirst().productName());
                 assertEquals(3, detail.items().getFirst().returnableQuantity());
                 assertEquals("LATEST", detail.shipment().trackingNo());
                 assertEquals(2, detail.returns().size());

@@ -44,11 +44,18 @@ class OrderDetailQueryServiceTest {
                 new ReturnItem(5, 2, "Snapshot", 2)));
 
         var result = service.detail(12, NO, NOW);
+        assertEquals(NO, result.order().orderNo());
+        assertEquals("Recipient", result.order().recipientName());
+        assertEquals("TRACK", result.shipment().trackingNo());
+        assertEquals(3, result.items().get(0).productId());
+        assertEquals("Snapshot", result.items().get(0).productName());
         assertEquals(6, result.items().get(0).returnableQuantity());
         assertEquals(0, result.items().get(1).returnableQuantity());
         assertTrue(result.canReturn());
         assertFalse(result.canCancel());
         assertEquals(5, result.returns().size());
+        assertEquals(2, result.returns().get(0).items().getFirst().orderItemId());
+        assertEquals("Snapshot", result.returns().get(0).items().getFirst().productName());
         assertNull(result.returns().get(0).refundAmount());
         assertNull(result.returns().get(1).refundAmount());
         assertNull(result.returns().get(2).refundAmount());
