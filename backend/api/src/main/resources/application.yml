@@ -48,6 +48,8 @@ nexaluvia:
     review-amount: ${CHECKOUT_REVIEW_AMOUNT:100000}
     review-count: ${CHECKOUT_REVIEW_COUNT:3}
     remote-postal-prefixes: "${CHECKOUT_REMOTE_POSTAL_PREFIXES:}"
+  delivery:
+    mock-enabled: ${DELIVERY_MOCK_ENABLED:false}
   datasource:
     writer:
       host: ${DB_WRITER_URL:}
