@@ -1,5 +1,4 @@
 module "app" {
-  enable_api_database           = var.enable_api_database
   checkout                      = var.checkout
   screen_maintenance_secret_arn = var.screen_maintenance_secret_arn
   runtime_db_secret_arns        = try(data.terraform_remote_state.base.outputs.runtime_db_secret_arns, {})

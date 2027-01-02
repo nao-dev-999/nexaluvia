@@ -45,7 +45,6 @@ import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("database")
 @EnableConfigurationProperties(ApiDatabaseProperties.class)
 @EnableScheduling
 @EnableTransactionManagement

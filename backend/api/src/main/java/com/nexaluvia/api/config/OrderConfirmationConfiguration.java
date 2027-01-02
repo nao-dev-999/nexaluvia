@@ -30,7 +30,6 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,7 +45,6 @@ public class OrderConfirmationConfiguration {
     }
 
     @Bean
-    @Profile("database")
     OrderPolicy orderPolicy(@Value("${nexaluvia.checkout.terms-version:}") String terms,
             @Value("${nexaluvia.checkout.postal-prefecture-file:}") String file,
             @Value("${nexaluvia.checkout.holidays:}") String holidays,
@@ -74,25 +72,21 @@ public class OrderConfirmationConfiguration {
     }
 
     @Bean
-    @Profile("database")
     PointReservationService pointReservationService(MemberRepository members, PointEntryRepository pointEntries) {
         return new PointReservationService(members, pointEntries);
     }
 
     @Bean
-    @Profile("database")
     MailQueueService mailQueueService(MailQueueRepository repository) {
         return new MailQueueService(repository);
     }
 
     @Bean
-    @Profile("database")
     OrderDetailsRepository orderDetailsRepository(DataSource source) {
         return new OrderDetailsRepository(new JdbcTemplate(source));
     }
 
     @Bean
-    @Profile("database")
     OrderConfirmationTransactions orderConfirmationTransactions(CustomerOrderRepository orders,
             OrderDetailsRepository details, CartRepository carts, CartReadService reader, MemberRepository members,
             InventoryRepository inventory, CouponRepository coupons, PointReservationService points,

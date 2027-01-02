@@ -20,11 +20,6 @@ variable "config" { type = any }
 
 variable "data_key_arn" { type = string }
 
-variable "enable_api_database" {
-  type    = bool
-  default = false
-}
-
 variable "endpoints" { type = any }
 
 variable "environment" { type = string }

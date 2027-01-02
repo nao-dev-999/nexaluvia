@@ -5,7 +5,6 @@ import com.nexaluvia.core.component.ApplicationWarningLog.ContinuedFailure;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -14,7 +13,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Cache of customer-visible data only. Redis failures do not prevent a database read. */
 @Component
-@Profile("database")
 public class CategoryCache {
     static final String KEY = "api:catalog:categories:customer:v1";
     static final Duration TTL = Duration.ofMinutes(5);

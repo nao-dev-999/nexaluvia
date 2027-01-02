@@ -13,13 +13,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /** Nontransactional AP0015 orchestration: reservation commits before any IF0001 request. */
 @Service
-@Profile("database")
 public class OrderConfirmationApplicationService {
     private final OrderRequestValidator validator;
     private final OrderConfirmationTransactions transactions;

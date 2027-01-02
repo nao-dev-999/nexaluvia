@@ -39,7 +39,7 @@ ArchUnit は現在存在するモジュールの依存方向を確認する。Co
 - Tomcat のアクセスログは既存の構造化アクセスログとの重複を避けるため無効化する。Tomcat の接続開始待ち・Keep-Alive・シャットダウン待ち時間は性能検証で見直す。
 - APIタスク単位で `nexaluvia.api.max-concurrent-requests` の上限を共有する（通常API・Webhook）。ヘルスチェックは対象外。
 - エラーメッセージは Spring Boot の MessageSource（`api-errors.properties`、UTF-8、システムロケールへのフォールバックなし）で取得し、MVC例外応答とフィルター応答で同じBeanを利用する。
-- DataSource は `database` プロファイルで有効化し、Writer / Reader のルーティングと SQL ログ、Secrets Manager による認証情報取得は Java で行う。
+- DataSource は常時有効とし、Writer / Reader のルーティングと SQL ログ、Secrets Manager による認証情報取得は Java で行う。DB接続設定・接続・スキーマ検証に失敗した場合は API を起動しない。
 - 実環境の DB 接続先は `DB_WRITER_URL` / `DB_READER_URL`（ホスト名）、Secret ARN は `DB_SECRET_ID` を注入する。必要に応じて従来の `DB_WRITER_POOL_SIZE` / `DB_READER_POOL_SIZE` で上書きできる。
 - ローカル開発は `application-local-development.yml` で各プールを2接続にする。固定の Compose 用 DB 接続先と `LOCAL_DB_PASSWORD` を使用する。
 - JPA は `spring.jpa.hibernate.ddl-auto: validate` のみ許可する。スキーマ変更は Flyway の独立実行で行う。

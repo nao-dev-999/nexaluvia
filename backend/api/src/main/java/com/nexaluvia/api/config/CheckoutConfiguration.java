@@ -9,7 +9,6 @@ import com.nexaluvia.core.service.order.ShippingPolicy;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CheckoutProperties.class)
@@ -30,7 +29,6 @@ public class CheckoutConfiguration {
     }
 
     @Bean
-    @Profile("database")
     OrderPreviewService orderPreviewService(CartReadService carts, MemberRepository members, CheckoutPricing pricing) {
         return new OrderPreviewService(carts, members, pricing);
     }

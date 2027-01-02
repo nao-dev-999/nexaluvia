@@ -112,7 +112,6 @@ module "ecs" {
   local_screen_maintenance_enabled            = local.screen_maintenance_enabled
   local_app_log_configuration                 = local.app_log_configuration
   local_router_definitions                    = local.router_definitions
-  enable_api_database                         = var.enable_api_database
   checkout                                    = var.checkout
   runtime_db_secret_arns                      = var.runtime_db_secret_arns
   task_role_arns                              = var.task_role_arns

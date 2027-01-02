@@ -10,12 +10,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /** Cache IO occurs outside the database transaction; mutation commit precedes eviction. */
 @Service
-@Profile("database")
 public class CartApplicationService {
     public record Result(CartView cart, boolean newGuestCart) {}
 

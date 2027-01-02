@@ -5,7 +5,6 @@ import com.nexaluvia.core.service.cart.CartOwner;
 import com.nexaluvia.core.service.cart.CartSnapshot;
 import java.time.Duration;
 import java.util.Optional;
-import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -13,7 +12,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
-@Profile("database")
 public class CartCache {
     private static final Duration TTL = Duration.ofHours(1);
     private final StringRedisTemplate redis;
