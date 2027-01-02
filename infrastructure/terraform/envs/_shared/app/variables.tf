@@ -203,7 +203,7 @@ variable "runtime_db_secret_arns" {
 
 variable "checkout" {
   description = "Non-secret checkout configuration; postal codes/prefixes are strings to preserve leading zeros."
-  type        = object({
+  type = object({
     standard_fee            = optional(number, 550)
     remote_fee              = optional(number, 1100)
     free_threshold          = optional(number, 5000)
