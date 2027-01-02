@@ -54,6 +54,58 @@ export type OrderConfirmationResponse = {
     nextActionUrl: string | null;
 };
 
+export type OrderDetailResponse = {
+    orderNo: string;
+    statusCode: '10' | '15' | '20' | '30' | '40' | '60' | '90';
+    orderedAt: string;
+    recipientName: string;
+    shipAddress: string;
+    deliveryDate: string | null;
+    items: Array<OrderDetailItem>;
+    itemTotal: number;
+    couponDiscount: number;
+    shippingFee: number;
+    pointUsed: number;
+    payTotal: number;
+    taxTotal: number;
+    trackingNo: string | null;
+    shippedAt: string | null;
+    /**
+     * 配送会社の状況。取得できない場合はnull。
+     */
+    deliveryStatus: string | null;
+    canCancel: boolean;
+    canReturn: boolean;
+    returns: Array<OrderDetailReturn>;
+};
+
+export type OrderDetailItem = {
+    orderItemId: number;
+    productId: number;
+    productName: string;
+    unitPrice: number;
+    taxRate: number;
+    quantity: number;
+    returnableQuantity: number;
+};
+
+export type OrderDetailReturn = {
+    returnId: number;
+    statusCode: '10' | '20' | '30' | '40' | '50';
+    requestedAt: string;
+    /**
+     * 返金済みのときだけ。
+     */
+    refundAmount: number | null;
+    items: Array<OrderDetailReturnItem>;
+};
+
+export type OrderDetailReturnItem = {
+    orderItemId: number;
+    productName: string;
+    quantity: number;
+};
+
 export type CartAddRequest = {
     skuCode: string;
     quantity: number;
@@ -736,6 +788,57 @@ export type Ap0015Responses = {
 };
 
 export type Ap0015Response = Ap0015Responses[keyof Ap0015Responses];
+
+export type Ap0016Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/orders/{id}';
+};
+
+export type Ap0016Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0002
+     */
+    401: ApiErrorResponse;
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0016Error = Ap0016Errors[keyof Ap0016Errors];
+
+export type Ap0016Responses = {
+    /**
+     * 注文詳細
+     */
+    200: OrderDetailResponse;
+};
+
+export type Ap0016Response = Ap0016Responses[keyof Ap0016Responses];
 
 export type Ap0013Data = {
     body: OrderPreviewRequest;

@@ -1519,6 +1519,168 @@ paths:
               schema:
                 type: string
               style: simple
+  /v1/orders/{id}:
+    get:
+      operationId: AP0016
+      summary: 注文詳細取得（会員）
+      tags:
+      - order-detail-controller
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          maxLength: 16
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        required: true
+        schema:
+          maxLength: 64
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetailResponse'
+          description: 注文詳細
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0002
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
   /v1/orders/preview:
     post:
       operationId: AP0013
@@ -2049,6 +2211,201 @@ components:
           type: string
           maxLength: 2048
           nullable: true
+    OrderDetailResponse:
+      type: object
+      required:
+      - orderNo
+      - statusCode
+      - orderedAt
+      - recipientName
+      - shipAddress
+      - deliveryDate
+      - items
+      - itemTotal
+      - couponDiscount
+      - shippingFee
+      - pointUsed
+      - payTotal
+      - taxTotal
+      - trackingNo
+      - shippedAt
+      - deliveryStatus
+      - canCancel
+      - canReturn
+      - returns
+      properties:
+        orderNo:
+          type: string
+          maxLength: 16
+        statusCode:
+          type: string
+          maxLength: 2
+          enum: ['10', '15', '20', '30', '40', '60', '90']
+        orderedAt:
+          type: string
+          maxLength: 25
+          format: date-time
+        recipientName:
+          type: string
+          maxLength: 80
+        shipAddress:
+          type: string
+          maxLength: 310
+        deliveryDate:
+          type: string
+          maxLength: 10
+          format: date
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderDetailItem'
+        itemTotal:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        couponDiscount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        shippingFee:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        pointUsed:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        payTotal:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        taxTotal:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        trackingNo:
+          type: string
+          maxLength: 20
+          nullable: true
+        shippedAt:
+          type: string
+          maxLength: 25
+          format: date-time
+          nullable: true
+        deliveryStatus:
+          type: string
+          maxLength: 50
+          nullable: true
+          description: 配送会社の状況。取得できない場合はnull。
+        canCancel:
+          type: boolean
+        canReturn:
+          type: boolean
+        returns:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderDetailReturn'
+    OrderDetailItem:
+      type: object
+      required:
+      - orderItemId
+      - productId
+      - productName
+      - unitPrice
+      - taxRate
+      - quantity
+      - returnableQuantity
+      properties:
+        orderItemId:
+          type: integer
+          format: int64
+          minimum: 1
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+        productName:
+          type: string
+          maxLength: 120
+        unitPrice:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        taxRate:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 99
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+        returnableQuantity:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 99
+    OrderDetailReturn:
+      type: object
+      required:
+      - returnId
+      - statusCode
+      - requestedAt
+      - refundAmount
+      - items
+      properties:
+        returnId:
+          type: integer
+          format: int64
+          minimum: 1
+        statusCode:
+          type: string
+          maxLength: 2
+          enum: ['10', '20', '30', '40', '50']
+        requestedAt:
+          type: string
+          maxLength: 25
+          format: date-time
+        refundAmount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+          nullable: true
+          description: 返金済みのときだけ。
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/OrderDetailReturnItem'
+    OrderDetailReturnItem:
+      type: object
+      required:
+      - orderItemId
+      - productName
+      - quantity
+      properties:
+        orderItemId:
+          type: integer
+          format: int64
+          minimum: 1
+        productName:
+          type: string
+          maxLength: 120
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
     CartAddRequest:
       type: object
       required:
