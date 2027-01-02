@@ -69,4 +69,14 @@ public interface CartRepository extends Repository<Cart, UUID> {
     @Query("update Cart c set c.lastUpdatedAt = :now, c.updatedAt = :now, c.updatedBy = :actor, "
             + "c.version = c.version + 1 where c.cartId = :id")
     int touch(@Param("id") UUID id, @Param("now") Instant now, @Param("actor") String actor);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Cart c where c.cartId = :id")
+    Optional<Cart> lockByCartId(@Param("id") UUID id);
+
+    @Query(value = """
+            SELECT EXISTS(SELECT 1 FROM ec.orders WHERE source_cart_id = :id
+                AND status_code = '10' AND deleted_at IS NULL)
+            """, nativeQuery = true)
+    boolean hasPendingOrder(@Param("id") UUID id);
 }

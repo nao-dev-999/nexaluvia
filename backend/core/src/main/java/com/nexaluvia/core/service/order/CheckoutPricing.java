@@ -25,6 +25,8 @@ public final class CheckoutPricing {
         this.taxRate = taxRate;
     }
 
+    public int taxRate() { return taxRate; }
+
     public Quote quote(CheckoutCart cart, String postalCode, int requestedPoints, int balance) {
         if (requestedPoints < 0) throw new IllegalArgumentException("Points must be nonnegative");
         if (requestedPoints > balance) throw new BusinessException("E3004");

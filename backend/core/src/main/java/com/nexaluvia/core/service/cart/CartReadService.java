@@ -102,10 +102,24 @@ public class CartReadService {
     /** Strict, fresh checkout inputs for AP0013 and the later AP0015. Never reads Redis or reserves stock. */
     @Transactional(readOnly = true)
     public CheckoutCart checkout(CartOwner owner, Instant now) {
+        return checkout(owner, now, true);
+    }
+
+    /** Confirmation performs the stock check in an atomic conditional UPDATE after quote validation. */
+    @Transactional(readOnly = true)
+    public CheckoutCart confirmation(CartOwner owner, Instant now) {
+        return checkout(owner, now, false);
+    }
+
+    private CheckoutCart checkout(CartOwner owner, Instant now, boolean checkStock) {
         var rows = snapshotRows(owner);
         var snapshot = snapshotFrom(rows).filter(s -> !s.items().isEmpty())
                 .orElseThrow(() -> new BusinessException("E1004"));
         var priced = pricedLines(snapshot, now);
+        if (!checkStock) {
+            priced = priced.stream().map(line -> "E1001".equals(line.error())
+                    ? new PricedLine(line.item(), line.product(), line.amount(), null) : line).toList();
+        }
         requirePurchasable(priced);
         var lines = purchasable(priced);
         long total = total(lines);
@@ -113,10 +127,14 @@ public class CartReadService {
         requireValidCoupon(discount);
         var previousPrices = rows.stream().collect(Collectors.toMap(CartRepository.SnapshotRow::getItemId,
                 CartRepository.SnapshotRow::getPriceWhenAdded));
+        Set<Long> excluded = checkStock || snapshot.couponId() == null ? Set.of()
+                : Set.copyOf(coupons.excludedProductIds(snapshot.couponId()));
         var checkoutLines = priced.stream().map(line -> new CheckoutCart.Line(line.item().skuId(),
                 line.item().quantity(), line.amount(), line.product().getSkuCode(), line.product().getName(),
-                previousPrices.get(line.item().cartItemId()))).toList();
-        return new CheckoutCart(checkoutLines, total, discount.amount());
+                previousPrices.get(line.item().cartItemId()), line.item().cartItemId(),
+                Boolean.TRUE.equals(line.product().getReturnable()), !excluded.contains(line.product().getProductId()),
+                line.product().getColor(), line.product().getSize())).toList();
+        return new CheckoutCart(checkoutLines, total, discount.amount(), snapshot.cartId(), snapshot.couponId());
     }
 
     private static void requirePurchasable(List<PricedLine> priced) {

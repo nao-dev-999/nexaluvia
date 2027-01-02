@@ -658,6 +658,24 @@ paths:
               schema:
                 type: string
               style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E2003（同一カートの決済待ち）
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
         '429':
           content:
             application/json:
@@ -832,6 +850,24 @@ paths:
               schema:
                 type: string
               style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E2003（同一カートの決済待ち）
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
         '429':
           content:
             application/json:
@@ -969,6 +1005,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
           description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E2003（同一カートの決済待ち）
           headers:
             Cache-Control:
               required: true
@@ -1166,7 +1220,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
-          description: E3003
+          description: E3003、E2003
           headers:
             Cache-Control:
               required: true
@@ -1244,6 +1298,215 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
           description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/orders:
+    post:
+      operationId: AP0015
+      summary: 注文確定
+      tags:
+      - order-confirmation-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderConfirmationRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderConfirmationResponse'
+          description: 注文確定結果（決済待ちを含む）
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0002
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1001、E1002、E2003、E3003
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1003、E1004、E1005、E2001、E3001、E3002、E3004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008、E2002
           headers:
             Cache-Control:
               required: true
@@ -1691,6 +1954,101 @@ paths:
               style: simple
 components:
   schemas:
+    OrderConfirmationRequest:
+      type: object
+      required:
+      - quoteHash
+      - recipientName
+      - postalCode
+      - shipAddress
+      - shipPhone
+      - shippingMethodCode
+      - methodCode
+      properties:
+        quoteHash:
+          type: string
+          maxLength: 64
+          minLength: 1
+        recipientName:
+          type: string
+          maxLength: 80
+          minLength: 1
+        postalCode:
+          type: string
+          description: 全角数字とハイフンを正規化した後に数字7桁
+        shipAddress:
+          type: string
+          maxLength: 310
+          description: 都道府県名で始まる
+        shipPhone:
+          type: string
+          description: 全角数字とハイフンを正規化した後に数字10〜11桁
+        contactEmail:
+          type: string
+          maxLength: 254
+          format: email
+          description: 非会員は必須。会員の場合は入力を無視する
+        shippingMethodCode:
+          type: string
+          enum: ['10']
+        deliveryDate:
+          type: string
+          format: date
+          nullable: true
+          description: 日本時間の注文日から3〜10日後。沖縄・離島は指定不可
+        deliverySlotCode:
+          type: string
+          nullable: true
+          enum: ['00', '10', '20', '30', '40', '50', null]
+          description: 沖縄・離島は00のみ
+        methodCode:
+          type: string
+          enum: ['10', '20']
+        paymentToken:
+          type: string
+          maxLength: 255
+          description: カード払いは必須。記録しない
+          writeOnly: true
+        pointUsed:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999999
+          nullable: true
+        termsAgreed:
+          type: boolean
+          nullable: true
+          description: 非会員はtrue必須
+        termsVersion:
+          type: string
+          maxLength: 20
+          nullable: true
+          description: 非会員は現行版必須
+    OrderConfirmationResponse:
+      type: object
+      required:
+      - orderNo
+      - statusCode
+      - payTotal
+      - nextActionUrl
+      properties:
+        orderNo:
+          type: string
+          pattern: '^[0-9]{16}$'
+          maxLength: 16
+        statusCode:
+          type: string
+          enum: ['10', '15', '20', '30', '40', '60']
+          description: 初回は10、15、20。再送時はその時点の状態
+        payTotal:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+        nextActionUrl:
+          type: string
+          maxLength: 2048
+          nullable: true
     CartAddRequest:
       type: object
       required:

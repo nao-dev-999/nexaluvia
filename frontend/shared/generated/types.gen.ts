@@ -4,6 +4,56 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type OrderConfirmationRequest = {
+    quoteHash: string;
+    recipientName: string;
+    /**
+     * 全角数字とハイフンを正規化した後に数字7桁
+     */
+    postalCode: string;
+    /**
+     * 都道府県名で始まる
+     */
+    shipAddress: string;
+    /**
+     * 全角数字とハイフンを正規化した後に数字10〜11桁
+     */
+    shipPhone: string;
+    /**
+     * 非会員は必須。会員の場合は入力を無視する
+     */
+    contactEmail?: string;
+    shippingMethodCode: '10';
+    /**
+     * 日本時間の注文日から3〜10日後。沖縄・離島は指定不可
+     */
+    deliveryDate?: string | null;
+    /**
+     * 沖縄・離島は00のみ
+     */
+    deliverySlotCode?: '00' | '10' | '20' | '30' | '40' | '50' | null;
+    methodCode: '10' | '20';
+    pointUsed?: number | null;
+    /**
+     * 非会員はtrue必須
+     */
+    termsAgreed?: boolean | null;
+    /**
+     * 非会員は現行版必須
+     */
+    termsVersion?: string | null;
+};
+
+export type OrderConfirmationResponse = {
+    orderNo: string;
+    /**
+     * 初回は10、15、20。再送時はその時点の状態
+     */
+    statusCode: '10' | '15' | '20' | '30' | '40' | '60';
+    payTotal: number;
+    nextActionUrl: string | null;
+};
+
 export type CartAddRequest = {
     skuCode: string;
     quantity: number;
@@ -179,6 +229,50 @@ export type ShippingOptionsResponse = {
     items: Array<ShippingOption>;
     deliveryDates: Array<string>;
     deliverySlots: Array<'00' | '10' | '20' | '30' | '40' | '50'>;
+};
+
+export type OrderConfirmationRequestWritable = {
+    quoteHash: string;
+    recipientName: string;
+    /**
+     * 全角数字とハイフンを正規化した後に数字7桁
+     */
+    postalCode: string;
+    /**
+     * 都道府県名で始まる
+     */
+    shipAddress: string;
+    /**
+     * 全角数字とハイフンを正規化した後に数字10〜11桁
+     */
+    shipPhone: string;
+    /**
+     * 非会員は必須。会員の場合は入力を無視する
+     */
+    contactEmail?: string;
+    shippingMethodCode: '10';
+    /**
+     * 日本時間の注文日から3〜10日後。沖縄・離島は指定不可
+     */
+    deliveryDate?: string | null;
+    /**
+     * 沖縄・離島は00のみ
+     */
+    deliverySlotCode?: '00' | '10' | '20' | '30' | '40' | '50' | null;
+    methodCode: '10' | '20';
+    /**
+     * カード払いは必須。記録しない
+     */
+    paymentToken?: string;
+    pointUsed?: number | null;
+    /**
+     * 非会員はtrue必須
+     */
+    termsAgreed?: boolean | null;
+    /**
+     * 非会員は現行版必須
+     */
+    termsVersion?: string | null;
 };
 
 export type Ap0003Data = {
@@ -380,6 +474,10 @@ export type Ap0009Errors = {
      */
     400: ApiErrorResponse;
     /**
+     * E2003（同一カートの決済待ち）
+     */
+    409: ApiErrorResponse;
+    /**
      * E1003、E1005
      */
     422: ApiErrorResponse;
@@ -434,6 +532,10 @@ export type Ap0011Errors = {
      */
     404: ApiErrorResponse;
     /**
+     * E2003（同一カートの決済待ち）
+     */
+    409: ApiErrorResponse;
+    /**
      * E0006
      */
     429: ApiErrorResponse;
@@ -483,6 +585,10 @@ export type Ap0010Errors = {
      * E0004
      */
     404: ApiErrorResponse;
+    /**
+     * E2003（同一カートの決済待ち）
+     */
+    409: ApiErrorResponse;
     /**
      * E1005
      */
@@ -541,7 +647,7 @@ export type Ap0012Errors = {
      */
     404: ApiErrorResponse;
     /**
-     * E3003
+     * E3003、E2003
      */
     409: ApiErrorResponse;
     /**
@@ -572,6 +678,64 @@ export type Ap0012Responses = {
 };
 
 export type Ap0012Response = Ap0012Responses[keyof Ap0012Responses];
+
+export type Ap0015Data = {
+    body: OrderConfirmationRequestWritable;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/orders';
+};
+
+export type Ap0015Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0002
+     */
+    401: ApiErrorResponse;
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E1001、E1002、E2003、E3003
+     */
+    409: ApiErrorResponse;
+    /**
+     * E1003、E1004、E1005、E2001、E3001、E3002、E3004
+     */
+    422: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008、E2002
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0015Error = Ap0015Errors[keyof Ap0015Errors];
+
+export type Ap0015Responses = {
+    /**
+     * 注文確定結果（決済待ちを含む）
+     */
+    201: OrderConfirmationResponse;
+};
+
+export type Ap0015Response = Ap0015Responses[keyof Ap0015Responses];
 
 export type Ap0013Data = {
     body: OrderPreviewRequest;

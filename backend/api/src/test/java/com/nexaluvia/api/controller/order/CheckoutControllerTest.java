@@ -43,7 +43,7 @@ class CheckoutControllerTest {
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).build();
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new CheckoutController(service),
-            new PaymentMethodController(new PaymentMethodService(circuit)))
+            new PaymentMethodController(new PaymentMethodService(new com.nexaluvia.core.client.payment.MockPaymentGateway(true, circuit))))
             .setControllerAdvice(new ApiInputExceptionHandler(ApiMessageTestSupport.responses()))
             .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
             .addFilters(new RequestTracingFilter()).build();

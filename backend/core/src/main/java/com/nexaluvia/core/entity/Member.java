@@ -53,7 +53,8 @@ public class Member extends AuditedEntity {
     @Column(name = "status_code", length = 2, nullable = false)
     private String statusCode;
 
-    @Column(name = "point_balance", nullable = false)
+    // Version-preserving point balance mutations are performed by MemberRepository.
+    @Column(name = "point_balance", nullable = false, insertable = false, updatable = false)
     private int pointBalance;
 
     @Column(name = "withdrawn_at")
