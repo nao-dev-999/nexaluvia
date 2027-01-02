@@ -33,7 +33,8 @@ class CatalogMigrationTest {
                 tables.add(rows.getString(1));
             }
             assertTrue(tables.containsAll(Set.of("products", "categories", "product_images",
-                    "skus", "product_categories", "inventories", "prices")));
+                    "skus", "product_categories", "inventories", "prices",
+                    "orders", "order_items", "order_status_logs", "payments", "point_entries", "coupon_uses")));
         }
     }
 

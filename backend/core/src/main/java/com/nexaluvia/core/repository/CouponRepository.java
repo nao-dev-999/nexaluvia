@@ -1,5 +1,7 @@
 package com.nexaluvia.core.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import java.time.Instant;
 import com.nexaluvia.core.entity.Coupon;
 import java.util.List;
 import java.util.Optional;
@@ -24,4 +26,14 @@ public interface CouponRepository extends Repository<Coupon, Long> {
               AND canceled_at IS NULL AND deleted_at IS NULL)
             """, nativeQuery = true)
     boolean alreadyUsed(@Param("id") long couponId, @Param("memberId") long memberId);
+
+    /** Reserve one use while checking the global limit atomically. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE ec.coupons SET used_count = used_count + 1,
+                updated_at = :now, updated_by = :actor
+            WHERE coupon_id = :id AND deleted_at IS NULL
+              AND (usage_limit IS NULL OR used_count < usage_limit)
+            """, nativeQuery = true)
+    int reserveUse(@Param("id") long id, @Param("now") Instant now, @Param("actor") String actor);
 }

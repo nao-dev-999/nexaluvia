@@ -61,6 +61,19 @@ public final class StructuredApiLog {
         }
     }
 
+    public static void orderConfirmation(String orderNo, String statusCode) {
+        try {
+            APP.atInfo().addKeyValue("logType", "app")
+                    .addKeyValue("logger", "OrderConfirmationController")
+                    .addKeyValue("code", (Object) null).addKeyValue("target", orderNo)
+                    .addKeyValue("error", (Object) null)
+                    .addKeyValue("orderNo", orderNo).addKeyValue("statusCode", statusCode)
+                    .log("注文の状態を反映した");
+        } catch (RuntimeException ignored) {
+            // Logging failure must not affect the API response.
+        }
+    }
+
     public static void serverError(
             String logger,
             String code,

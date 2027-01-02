@@ -42,6 +42,7 @@ public class CartMutationService {
         boolean newGuest = existing.isEmpty() && owner.memberId() == null;
         Cart cart = existing.orElseGet(() -> createAndLock(owner, now));
         var id = cart.getCartId();
+        requireEditable(cart);
         var item = items.findByCartIdAndSkuId(id, sku.getSkuId());
         int newQty = item.map(CartItem::getQuantity).orElse(0) + quantity;
         checkQuantity(newQty, sku.getMaxQty());
@@ -54,6 +55,7 @@ public class CartMutationService {
     @Transactional
     public Mutation change(CartOwner owner, long itemId, int quantity, Instant now) {
         var cart = lock(owner).orElseThrow(CartMutationService::notFound);
+        requireEditable(cart);
         var item = items.findByCartIdAndCartItemId(cart.getCartId(), itemId).orElseThrow(CartMutationService::notFound);
         var sku = catalog.findCartCatalog(List.of(item.getSkuId())).getFirst();
         checkQuantity(quantity, sku.getMaxQty());
@@ -65,6 +67,7 @@ public class CartMutationService {
     @Transactional
     public Mutation delete(CartOwner owner, long itemId, Instant now) {
         var cart = lock(owner).orElseThrow(CartMutationService::notFound);
+        requireEditable(cart);
         var item = items.findByCartIdAndCartItemId(cart.getCartId(), itemId).orElseThrow(CartMutationService::notFound);
         item.remove(owner.actor(), now);
         carts.touch(cart.getCartId(), now, owner.actor());
@@ -75,10 +78,15 @@ public class CartMutationService {
     public Mutation applyCoupon(CartOwner owner, String couponCode, Instant now) {
         if (owner.memberId() == null) throw new BusinessException("E0002");
         Cart cart = lock(owner).orElseThrow(CartMutationService::notFound);
+        requireEditable(cart);
         // Hold the parent cart lock through validation and update. Never reserve coupon usage here.
         Long couponId = couponCode == null ? null : reader.validateCouponApplication(owner, couponCode, now);
         carts.updateCoupon(cart.getCartId(), couponId, now, owner.actor());
         return new Mutation(cart.getCartId(), false);
+    }
+
+    private void requireEditable(Cart cart) {
+        if (carts.hasPendingOrder(cart.getCartId())) throw new BusinessException("E2003");
     }
 
     private Optional<Cart> lock(CartOwner owner) {

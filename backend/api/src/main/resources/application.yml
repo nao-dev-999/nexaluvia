@@ -41,6 +41,12 @@ nexaluvia:
     free-threshold: ${CHECKOUT_FREE_THRESHOLD:5000}
     tax-rate: ${CHECKOUT_TAX_RATE:10}
     okinawa-postal-prefixes: "${CHECKOUT_OKINAWA_POSTAL_PREFIXES:900,901,902,903,904,905,906,907}"
+    payment-mock-enabled: ${CHECKOUT_PAYMENT_MOCK_ENABLED:false}
+    terms-version: "${CHECKOUT_TERMS_VERSION:}"
+    postal-prefecture-file: "${CHECKOUT_POSTAL_PREFECTURE_FILE:}"
+    holidays: "${CHECKOUT_HOLIDAYS:}"
+    review-amount: ${CHECKOUT_REVIEW_AMOUNT:100000}
+    review-count: ${CHECKOUT_REVIEW_COUNT:3}
     remote-postal-prefixes: "${CHECKOUT_REMOTE_POSTAL_PREFIXES:}"
   datasource:
     writer:
