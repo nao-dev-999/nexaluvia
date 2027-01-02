@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 public interface CouponRepository extends Repository<Coupon, Long> {
     Optional<Coupon> findByCouponId(Long couponId);
 
+    Optional<Coupon> findByCouponCodeAndDeletedAtIsNull(String couponCode);
+
     @Query(value = """
             SELECT product_id FROM ec.coupon_excluded_products
             WHERE coupon_id = :id AND deleted_at IS NULL

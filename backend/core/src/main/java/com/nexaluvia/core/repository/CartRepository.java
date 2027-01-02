@@ -20,11 +20,13 @@ public interface CartRepository extends Repository<Cart, UUID> {
         Long getItemId();
         Long getSkuId();
         Integer getQuantity();
+        Integer getPriceWhenAdded();
     }
 
     String SNAPSHOT = """
             SELECT c.cart_id AS "cartId", c.coupon_id AS "couponId", c.version AS version,
-                i.cart_item_id AS "itemId", i.sku_id AS "skuId", i.quantity AS quantity
+                i.cart_item_id AS "itemId", i.sku_id AS "skuId", i.quantity AS quantity,
+                i.price_when_added AS "priceWhenAdded"
             FROM ec.carts c LEFT JOIN ec.cart_items i ON c.cart_id = i.cart_id AND i.deleted_at IS NULL
             WHERE c.deleted_at IS NULL
             """;
@@ -54,6 +56,12 @@ public interface CartRepository extends Repository<Cart, UUID> {
             ON CONFLICT (member_id) WHERE deleted_at IS NULL DO NOTHING
             """, nativeQuery = true)
     int createCart(@Param("id") UUID id, @Param("memberId") Long memberId,
+            @Param("now") Instant now, @Param("actor") String actor);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Cart c set c.couponId = :couponId, c.lastUpdatedAt = :now, c.updatedAt = :now, "
+            + "c.updatedBy = :actor, c.version = c.version + 1 where c.cartId = :id")
+    int updateCoupon(@Param("id") UUID id, @Param("couponId") Long couponId,
             @Param("now") Instant now, @Param("actor") String actor);
 
     // Explicit update increments even when two operations have the same timestamp.

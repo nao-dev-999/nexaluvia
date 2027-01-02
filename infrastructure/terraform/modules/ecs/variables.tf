@@ -82,3 +82,30 @@ variable "secret_arns" {
 }
 
 variable "task_role_arns" { type = map(string) }
+
+variable "checkout" {
+  description = "Non-secret checkout configuration; postal codes/prefixes are strings to preserve leading zeros."
+  type        = object({
+    standard_fee            = optional(number, 550)
+    remote_fee              = optional(number, 1100)
+    free_threshold          = optional(number, 5000)
+    tax_rate                = optional(number, 10)
+    okinawa_postal_prefixes = optional(list(string), ["900", "901", "902", "903", "904", "905", "906", "907"])
+    remote_postal_prefixes  = optional(list(string), [])
+  })
+  default = {}
+  validation {
+    condition = alltrue([
+      for amount in [var.checkout.standard_fee, var.checkout.remote_fee, var.checkout.free_threshold] :
+      amount >= 0 && amount <= 2147483647 && floor(amount) == amount
+    ]) && var.checkout.tax_rate >= 0 && var.checkout.tax_rate <= 100 && floor(var.checkout.tax_rate) == var.checkout.tax_rate
+    error_message = "Checkout amounts and tax rate must be nonnegative integers within the supported range."
+  }
+  validation {
+    condition = length(var.checkout.okinawa_postal_prefixes) > 0 && alltrue([
+      for prefix in concat(var.checkout.okinawa_postal_prefixes, var.checkout.remote_postal_prefixes) :
+      can(regex("^[0-9]{1,7}$", prefix))
+    ])
+    error_message = "Postal prefixes must be 1 to 7 digits, including at least one Okinawa prefix."
+  }
+}

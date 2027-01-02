@@ -205,3 +205,16 @@ variable "shutdown" {
   type     = bool
   nullable = false
 }
+
+variable "checkout" {
+  description = "Non-secret checkout configuration; postal codes/prefixes are strings to preserve leading zeros."
+  type        = object({
+    standard_fee            = optional(number, 550)
+    remote_fee              = optional(number, 1100)
+    free_threshold          = optional(number, 5000)
+    tax_rate                = optional(number, 10)
+    okinawa_postal_prefixes = optional(list(string), ["900", "901", "902", "903", "904", "905", "906", "907"])
+    remote_postal_prefixes  = optional(list(string), [])
+  })
+  default = {}
+}

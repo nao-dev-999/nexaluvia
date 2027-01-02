@@ -25,3 +25,9 @@ api_cpu             = 2048
 www_max             = 6
 api_max             = 10
 shutdown            = false
+
+# Register actual remote-island postal codes/prefixes at operation time.
+# Checkout values default to the approved business rules.
+# checkout = {
+#   remote_postal_prefixes = []
+# }

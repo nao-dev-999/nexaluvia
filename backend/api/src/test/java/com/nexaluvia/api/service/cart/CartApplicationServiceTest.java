@@ -19,7 +19,12 @@ class CartApplicationServiceTest {
     private final List<String> calls = new ArrayList<>();
     private final StubReader reader = new StubReader();
     private final StubCache cache = new StubCache();
-    private final CartMutationService writer = new CartMutationService(null, null, null, null) {
+    private final CartMutationService writer = new CartMutationService(null, null, null, null, reader) {
+        @Override public Mutation applyCoupon(CartOwner owner, String code, Instant now) {
+            calls.add("write-coupon");
+            if ("INVALID".equals(code)) throw new com.nexaluvia.core.exception.BusinessException("E3001");
+            return new Mutation(ID, false);
+        }
         @Override public Mutation add(CartOwner owner, String code, int qty, Instant now) {
             calls.add("write");
             return new Mutation(ID, true);
@@ -51,6 +56,16 @@ class CartApplicationServiceTest {
         assertEquals(new CartApplicationService.Result(reader.view, true), service.add(guest, "SKU", 2));
         assertEquals(List.of("write", "invalidate", "snapshot", "put:2", "display:2"), calls);
         assertEquals(actual, cache.lastOwner);
+    }
+
+    @Test void couponInvalidatesOnlyAfterSuccessfulMutation() {
+        service.applyCoupon(owner, "WINTER10");
+        assertEquals(List.of("write-coupon", "invalidate", "snapshot", "put:2", "display:2"), calls);
+        assertEquals(owner.memberId(), cache.lastOwner.memberId());
+        calls.clear();
+        assertThrows(com.nexaluvia.core.exception.BusinessException.class,
+                () -> service.applyCoupon(owner, "INVALID"));
+        assertEquals(List.of("write-coupon"), calls);
     }
 
     private final class StubReader extends CartReadService {

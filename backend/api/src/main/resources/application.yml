@@ -35,6 +35,13 @@ spring:
 nexaluvia:
   api:
     max-concurrent-requests: 200
+  checkout:
+    standard-fee: ${CHECKOUT_STANDARD_FEE:550}
+    remote-fee: ${CHECKOUT_REMOTE_FEE:1100}
+    free-threshold: ${CHECKOUT_FREE_THRESHOLD:5000}
+    tax-rate: ${CHECKOUT_TAX_RATE:10}
+    okinawa-postal-prefixes: "${CHECKOUT_OKINAWA_POSTAL_PREFIXES:900,901,902,903,904,905,906,907}"
+    remote-postal-prefixes: "${CHECKOUT_REMOTE_POSTAL_PREFIXES:}"
   datasource:
     writer:
       host: ${DB_WRITER_URL:}

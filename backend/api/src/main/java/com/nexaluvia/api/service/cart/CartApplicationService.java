@@ -37,11 +37,15 @@ public class CartApplicationService {
     }
 
     public CartView get(CartOwner owner) {
+        return get(owner, clock.instant());
+    }
+
+    public CartView get(CartOwner owner, Instant now) {
         if (owner.memberId() == null && owner.guestCartId() == null) return CartView.empty();
         var header = reader.header(owner);
         if (header.isEmpty()) return CartView.empty();
         var cached = cache.get(owner).filter(snapshot -> sameVersion(snapshot, header.get()));
-        return cached.or(() -> load(owner)).map(snapshot -> reader.display(owner, snapshot, clock.instant()))
+        return cached.or(() -> load(owner)).map(snapshot -> reader.display(owner, snapshot, now))
                 .orElseGet(CartView::empty);
     }
 
@@ -71,12 +75,17 @@ public class CartApplicationService {
         return mutate(owner, now, () -> writer.delete(owner, itemId, now));
     }
 
+    public Result applyCoupon(CartOwner owner, String couponCode) {
+        Instant now = clock.instant();
+        return mutate(owner, now, () -> writer.applyCoupon(owner, couponCode, now));
+    }
+
     private Result mutate(CartOwner owner, Instant now, Supplier<CartMutationService.Mutation> work) {
         var mutation = OperationAuditContext.asActor(owner.actor(), now, work);
         var actualOwner = new CartOwner(owner.memberId(), mutation.cartId());
         cache.invalidate(actualOwner);
         // New guest cart is never associated with a caller-supplied unknown UUID.
-        var view = load(actualOwner).map(snapshot -> reader.display(actualOwner, snapshot, clock.instant()))
+        var view = load(actualOwner).map(snapshot -> reader.display(actualOwner, snapshot, now))
                 .orElseGet(CartView::empty);
         return new Result(view, mutation.newGuestCart());
     }

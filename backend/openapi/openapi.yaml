@@ -1040,6 +1040,655 @@ paths:
               schema:
                 type: string
               style: simple
+  /v1/cart/coupon:
+    post:
+      operationId: AP0012
+      summary: クーポン適用・解除
+      tags:
+      - cart-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponResponse'
+          description: クーポン適用・解除結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0002
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0003
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E3003
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E3001、E3002
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/orders/preview:
+    post:
+      operationId: AP0013
+      summary: 金額計算
+      tags:
+      - checkout-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderPreviewRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPreviewResponse'
+          description: 金額計算結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0002
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E1003、E1004、E1005、E3001、E3002、E3004
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/payment-methods:
+    get:
+      operationId: AP0014
+      summary: 支払い方法取得
+      tags:
+      - payment-method-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodsResponse'
+          description: 支払い方法取得結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+  /v1/shipping-options/search:
+    post:
+      operationId: AP0020
+      summary: 配送方法取得
+      tags:
+      - checkout-controller
+      parameters:
+      - in: header
+        name: X-Client-Ip
+        required: true
+        schema:
+          maxLength: 45
+          type: string
+      - in: header
+        name: X-Trace-Id
+        schema:
+          maxLength: 32
+          type: string
+      - in: cookie
+        name: sessionId
+        schema:
+          maxLength: 64
+          type: string
+      - in: cookie
+        name: cartId
+        description: UUID形式以外は未指定扱い。会員セッションが優先。
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShippingOptionsRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShippingOptionsResponse'
+          description: 配送方法取得結果
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0001
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0006
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+              style: simple
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0007
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: E0008
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                example: no-store
+              style: simple
+            X-Trace-Id:
+              required: true
+              schema:
+                type: string
+              style: simple
 components:
   schemas:
     CartAddRequest:
@@ -1379,3 +2028,281 @@ components:
       - amount
       - regularAmount
       - available
+    CouponRequest:
+      type: object
+      properties:
+        couponCode:
+          type: string
+          maxLength: 20
+          nullable: true
+          pattern: '^(?:\s*|[A-Za-z0-9-]{1,20})$'
+          description: 省略、null、空白は解除
+    CouponItemResponse:
+      type: object
+      required:
+      - cartItemId
+      - skuCode
+      - name
+      - imageKey
+      - color
+      - size
+      - amount
+      - quantity
+      - available
+      - unavailableCode
+      properties:
+        cartItemId:
+          type: integer
+          format: int64
+          minimum: 1
+        skuCode:
+          type: string
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 120
+        imageKey:
+          type: string
+          maxLength: 255
+          nullable: true
+        color:
+          type: string
+          maxLength: 40
+          nullable: true
+        size:
+          type: string
+          maxLength: 40
+          nullable: true
+        amount:
+          type: integer
+          format: int32
+          minimum: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+        available:
+          type: boolean
+        unavailableCode:
+          type: string
+          nullable: true
+          maxLength: 6
+          enum:
+          - E1003
+          - E1005
+          - E1001
+          - null
+    CouponResponse:
+      type: object
+      required:
+      - cartId
+      - items
+      - itemTotal
+      - couponDiscount
+      - couponCode
+      - couponErrorCode
+      properties:
+        cartId:
+          type: string
+          format: uuid
+          maxLength: 36
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponItemResponse'
+        itemTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        couponDiscount:
+          type: integer
+          format: int64
+          minimum: 0
+        couponCode:
+          type: string
+          maxLength: 20
+          nullable: true
+        couponErrorCode:
+          type: string
+          nullable: true
+          maxLength: 6
+          enum:
+          - E3001
+          - E3002
+          - E3003
+          - null
+    OrderPreviewRequest:
+      type: object
+      required:
+      - shippingMethodCode
+      - postalCode
+      properties:
+        shippingMethodCode:
+          type: string
+          maxLength: 2
+          enum:
+          - '10'
+        postalCode:
+          type: string
+          maxLength: 7
+          pattern: ^[0-9]{7}$
+          minLength: 7
+        pointUsed:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 999999999
+          nullable: true
+    PriceChange:
+      type: object
+      required:
+      - skuCode
+      - productName
+      - oldAmount
+      - newAmount
+      properties:
+        skuCode:
+          type: string
+          maxLength: 20
+        productName:
+          type: string
+          maxLength: 120
+        oldAmount:
+          type: integer
+          format: int32
+          minimum: 0
+        newAmount:
+          type: integer
+          format: int32
+          minimum: 0
+    OrderPreviewResponse:
+      type: object
+      required:
+      - itemTotal
+      - couponDiscount
+      - shippingFee
+      - pointUsed
+      - payTotal
+      - taxTotal
+      - quoteHash
+      - priceChanges
+      properties:
+        itemTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        couponDiscount:
+          type: integer
+          format: int64
+          minimum: 0
+        shippingFee:
+          type: integer
+          format: int32
+          minimum: 0
+        pointUsed:
+          type: integer
+          format: int64
+          minimum: 0
+        payTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        taxTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        quoteHash:
+          type: string
+          maxLength: 64
+          minLength: 64
+          pattern: ^[0-9a-f]{64}$
+        priceChanges:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceChange'
+    PaymentMethod:
+      type: object
+      required:
+      - methodCode
+      - name
+      - available
+      properties:
+        methodCode:
+          type: string
+          maxLength: 2
+          enum:
+          - '10'
+        name:
+          type: string
+          maxLength: 20
+        available:
+          type: boolean
+    PaymentMethodsResponse:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
+    ShippingOptionsRequest:
+      type: object
+      required:
+      - postalCode
+      properties:
+        postalCode:
+          type: string
+          maxLength: 7
+          pattern: ^[0-9]{7}$
+          minLength: 7
+    ShippingOption:
+      type: object
+      required:
+      - shippingMethodCode
+      - name
+      - shippingFee
+      properties:
+        shippingMethodCode:
+          type: string
+          maxLength: 2
+          enum:
+          - '10'
+        name:
+          type: string
+          maxLength: 20
+        shippingFee:
+          type: integer
+          format: int32
+          minimum: 0
+    ShippingOptionsResponse:
+      type: object
+      required:
+      - items
+      - deliveryDates
+      - deliverySlots
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShippingOption'
+        deliveryDates:
+          type: array
+          items:
+            type: string
+            maxLength: 10
+            format: date
+        deliverySlots:
+          type: array
+          items:
+            type: string
+            maxLength: 2
+            enum:
+            - '00'
+            - '10'
+            - '20'
+            - '30'
+            - '40'
+            - '50'

@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 import com.nexaluvia.core.entity.Member;
 
 public interface MemberRepository extends Repository<Member, Long> {
+    @Query("select m.pointBalance from Member m where m.memberId = :id")
+    Optional<Integer> findPointBalance(@Param("id") long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from Member account where account.memberId = :id")
     Optional<Member> findByIdForUpdate(@Param("id") long id);
