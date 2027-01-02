@@ -58,6 +58,13 @@ resource "aws_ecs_task_definition" "main" {
       DB_WRITER_URL           = var.endpoints.database
       DB_READER_URL           = try(var.endpoints.database_reader, "")
       DB_SECRET_ID            = lookup(var.runtime_db_secret_arns, "api", "")
+      } : {}, each.key == "api" ? {
+      CHECKOUT_STANDARD_FEE            = tostring(var.checkout.standard_fee)
+      CHECKOUT_REMOTE_FEE              = tostring(var.checkout.remote_fee)
+      CHECKOUT_FREE_THRESHOLD          = tostring(var.checkout.free_threshold)
+      CHECKOUT_TAX_RATE                = tostring(var.checkout.tax_rate)
+      CHECKOUT_OKINAWA_POSTAL_PREFIXES = join(",", var.checkout.okinawa_postal_prefixes)
+      CHECKOUT_REMOTE_POSTAL_PREFIXES  = join(",", var.checkout.remote_postal_prefixes)
       } : {}, var.local_screen_maintenance_enabled && contains(["api", "www"], each.key) ? {
       NEXALUVIA_SCREEN_MAINTENANCE_ENABLED = "true"
       } : {}, var.local_screen_maintenance_enabled && each.key == "api" ? {

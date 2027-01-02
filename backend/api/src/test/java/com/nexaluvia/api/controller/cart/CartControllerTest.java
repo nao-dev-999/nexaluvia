@@ -111,17 +111,54 @@ class CartControllerTest {
         new OpenApiContractAssertions().assertResponse("AP0009", res);
     }
 
+    @Test void couponRequiresMemberAndSupportsBlankRemovalWithIndividualResponseContract() throws Exception {
+        var principal = new SessionPrincipal(42, SessionPrincipal.Realm.MEMBER, null, 1);
+        var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities());
+        service.expectedOwner = new CartOwner(42L, null);
+        service.view = view();
+        var res = mvc.perform(post("/v1/cart/coupon").principal(auth).cookie(new Cookie("cartId", ID.toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"couponCode\":\" WINTER10 \"}")).andReturn();
+        assertEquals(200, res.getResponse().getStatus(), res.getResponse().getContentAsString());
+        new OpenApiContractAssertions().assertResponse("AP0012", res);
+        assertEquals("WINTER10", service.couponCode);
+        assertFalse(mapper.readTree(res.getResponse().getContentAsString()).path("items").get(0).has("isReturnable"));
+        res = mvc.perform(post("/v1/cart/coupon").principal(auth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"couponCode\":\" \"}")).andReturn();
+        assertEquals(200, res.getResponse().getStatus());
+        assertNull(service.couponCode);
+        res = mvc.perform(post("/v1/cart/coupon").principal(auth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"couponCode\":\"invalid!\"}")).andReturn();
+        assertEquals(400, res.getResponse().getStatus());
+        new OpenApiContractAssertions().assertResponse("AP0012", res);
+        res = mvc.perform(post("/v1/cart/coupon").cookie(new Cookie("cartId", ID.toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
+        assertEquals(401, res.getResponse().getStatus());
+        new OpenApiContractAssertions().assertResponse("AP0012", res);
+        service.error = "E3003";
+        res = mvc.perform(post("/v1/cart/coupon").principal(auth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"couponCode\":\"WINTER10\"}")).andReturn();
+        assertEquals(409, res.getResponse().getStatus());
+        new OpenApiContractAssertions().assertResponse("AP0012", res);
+    }
+
     private static final class StubService extends CartApplicationService {
         CartOwner expectedOwner;
         CartOwner lastOwner;
         CartView view;
         boolean newGuest;
         String error;
+        String couponCode;
         StubService() { super(null, null, null); }
         @Override public CartView get(CartOwner owner) {
             lastOwner = owner;
             assertEquals(expectedOwner, owner);
             return view;
+        }
+        @Override public Result applyCoupon(CartOwner owner, String couponCode) {
+            assertEquals(expectedOwner, owner);
+            this.couponCode = couponCode;
+            if (error != null) throw new BusinessException(error);
+            return new Result(view, false);
         }
         @Override public Result add(CartOwner owner, String code, int qty) {
             assertEquals(expectedOwner, owner);

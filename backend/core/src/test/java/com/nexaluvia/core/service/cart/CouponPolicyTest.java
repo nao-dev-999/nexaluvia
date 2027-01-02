@@ -48,6 +48,20 @@ class CouponPolicyTest {
                 NOW, 0, List.of(new CouponPolicy.Line(1, 0))).errorCode());
     }
 
+    @Test void applicationAndCheckoutUseTheirIndividualErrorOrderAndReservationTiming() {
+        var used = conditions("10", 100, 12000, 1, 1, true, Set.of());
+        assertEquals("E3001", CouponPolicy.evaluate(used, NOW, 11110, LINES,
+                CouponPolicy.Purpose.APPLY).errorCode());
+        var excluded = conditions("10", 100, 0, 1, 1, false, Set.of(1L, 2L));
+        assertEquals("E3001", CouponPolicy.evaluate(excluded, NOW, 11110, LINES,
+                CouponPolicy.Purpose.APPLY).errorCode());
+        var full = conditions("10", 100, 0, 1, 1, false, Set.of());
+        assertEquals("E3003", CouponPolicy.evaluate(full, NOW, 11110, LINES,
+                CouponPolicy.Purpose.APPLY).errorCode());
+        assertEquals(100, CouponPolicy.evaluate(full, NOW, 11110, LINES,
+                CouponPolicy.Purpose.CHECKOUT).amount());
+    }
+
     private static CouponPolicy.Conditions conditions(String code, int value, int minimum, Integer limit,
             int used, boolean alreadyUsed, Set<Long> exclusions) {
         return new CouponPolicy.Conditions("TEST", true, NOW.minusSeconds(100), NOW.plusSeconds(100),

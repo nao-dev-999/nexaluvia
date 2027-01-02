@@ -102,6 +102,85 @@ export type ProductDetailSku = {
     available: boolean;
 };
 
+export type CouponRequest = {
+    /**
+     * 省略、null、空白は解除
+     */
+    couponCode?: string | null;
+};
+
+export type CouponItemResponse = {
+    cartItemId: number;
+    skuCode: string;
+    name: string;
+    imageKey: string | null;
+    color: string | null;
+    size: string | null;
+    amount: number;
+    quantity: number;
+    available: boolean;
+    unavailableCode: 'E1003' | 'E1005' | 'E1001' | null;
+};
+
+export type CouponResponse = {
+    cartId: string | null;
+    items: Array<CouponItemResponse>;
+    itemTotal: number;
+    couponDiscount: number;
+    couponCode: string | null;
+    couponErrorCode: 'E3001' | 'E3002' | 'E3003' | null;
+};
+
+export type OrderPreviewRequest = {
+    shippingMethodCode: '10';
+    postalCode: string;
+    pointUsed?: number | null;
+};
+
+export type PriceChange = {
+    skuCode: string;
+    productName: string;
+    oldAmount: number;
+    newAmount: number;
+};
+
+export type OrderPreviewResponse = {
+    itemTotal: number;
+    couponDiscount: number;
+    shippingFee: number;
+    pointUsed: number;
+    payTotal: number;
+    taxTotal: number;
+    quoteHash: string;
+    priceChanges: Array<PriceChange>;
+};
+
+export type PaymentMethod = {
+    methodCode: '10';
+    name: string;
+    available: boolean;
+};
+
+export type PaymentMethodsResponse = {
+    items: Array<PaymentMethod>;
+};
+
+export type ShippingOptionsRequest = {
+    postalCode: string;
+};
+
+export type ShippingOption = {
+    shippingMethodCode: '10';
+    name: string;
+    shippingFee: number;
+};
+
+export type ShippingOptionsResponse = {
+    items: Array<ShippingOption>;
+    deliveryDates: Array<string>;
+    deliverySlots: Array<'00' | '10' | '20' | '30' | '40' | '50'>;
+};
+
 export type Ap0003Data = {
     body?: never;
     headers: {
@@ -432,3 +511,199 @@ export type Ap0010Responses = {
 };
 
 export type Ap0010Response = Ap0010Responses[keyof Ap0010Responses];
+
+export type Ap0012Data = {
+    body: CouponRequest;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/cart/coupon';
+};
+
+export type Ap0012Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0002
+     */
+    401: ApiErrorResponse;
+    /**
+     * E0003
+     */
+    403: ApiErrorResponse;
+    /**
+     * E0004
+     */
+    404: ApiErrorResponse;
+    /**
+     * E3003
+     */
+    409: ApiErrorResponse;
+    /**
+     * E3001、E3002
+     */
+    422: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0012Error = Ap0012Errors[keyof Ap0012Errors];
+
+export type Ap0012Responses = {
+    /**
+     * クーポン適用・解除結果
+     */
+    200: CouponResponse;
+};
+
+export type Ap0012Response = Ap0012Responses[keyof Ap0012Responses];
+
+export type Ap0013Data = {
+    body: OrderPreviewRequest;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/orders/preview';
+};
+
+export type Ap0013Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0002
+     */
+    401: ApiErrorResponse;
+    /**
+     * E1001
+     */
+    409: ApiErrorResponse;
+    /**
+     * E1003、E1004、E1005、E3001、E3002、E3004
+     */
+    422: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0013Error = Ap0013Errors[keyof Ap0013Errors];
+
+export type Ap0013Responses = {
+    /**
+     * 金額計算結果
+     */
+    200: OrderPreviewResponse;
+};
+
+export type Ap0013Response = Ap0013Responses[keyof Ap0013Responses];
+
+export type Ap0014Data = {
+    body?: never;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/payment-methods';
+};
+
+export type Ap0014Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0014Error = Ap0014Errors[keyof Ap0014Errors];
+
+export type Ap0014Responses = {
+    /**
+     * 支払い方法取得結果
+     */
+    200: PaymentMethodsResponse;
+};
+
+export type Ap0014Response = Ap0014Responses[keyof Ap0014Responses];
+
+export type Ap0020Data = {
+    body: ShippingOptionsRequest;
+    headers: {
+        'X-Client-Ip': string;
+        'X-Trace-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/shipping-options/search';
+};
+
+export type Ap0020Errors = {
+    /**
+     * E0001
+     */
+    400: ApiErrorResponse;
+    /**
+     * E0006
+     */
+    429: ApiErrorResponse;
+    /**
+     * E0007
+     */
+    500: ApiErrorResponse;
+    /**
+     * E0008
+     */
+    503: ApiErrorResponse;
+};
+
+export type Ap0020Error = Ap0020Errors[keyof Ap0020Errors];
+
+export type Ap0020Responses = {
+    /**
+     * 配送方法取得結果
+     */
+    200: ShippingOptionsResponse;
+};
+
+export type Ap0020Response = Ap0020Responses[keyof Ap0020Responses];

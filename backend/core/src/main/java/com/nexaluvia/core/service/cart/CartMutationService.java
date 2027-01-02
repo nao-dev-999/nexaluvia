@@ -21,13 +21,15 @@ public class CartMutationService {
     private final CartItemRepository items;
     private final CartCatalogRepository catalog;
     private final PriceRepository prices;
+    private final CartReadService reader;
 
     public CartMutationService(CartRepository carts, CartItemRepository items,
-            CartCatalogRepository catalog, PriceRepository prices) {
+            CartCatalogRepository catalog, PriceRepository prices, CartReadService reader) {
         this.carts = carts;
         this.items = items;
         this.catalog = catalog;
         this.prices = prices;
+        this.reader = reader;
     }
 
     @Transactional
@@ -66,6 +68,16 @@ public class CartMutationService {
         var item = items.findByCartIdAndCartItemId(cart.getCartId(), itemId).orElseThrow(CartMutationService::notFound);
         item.remove(owner.actor(), now);
         carts.touch(cart.getCartId(), now, owner.actor());
+        return new Mutation(cart.getCartId(), false);
+    }
+
+    @Transactional
+    public Mutation applyCoupon(CartOwner owner, String couponCode, Instant now) {
+        if (owner.memberId() == null) throw new BusinessException("E0002");
+        Cart cart = lock(owner).orElseThrow(CartMutationService::notFound);
+        // Hold the parent cart lock through validation and update. Never reserve coupon usage here.
+        Long couponId = couponCode == null ? null : reader.validateCouponApplication(owner, couponCode, now);
+        carts.updateCoupon(cart.getCartId(), couponId, now, owner.actor());
         return new Mutation(cart.getCartId(), false);
     }
 

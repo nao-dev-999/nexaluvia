@@ -184,8 +184,8 @@ class ApiDatabaseConfiguration {
 
     @Bean
     CartMutationService cartMutationService(CartRepository carts, CartItemRepository items,
-            CartCatalogRepository catalog, PriceRepository prices) {
-        return new CartMutationService(carts, items, catalog, prices);
+            CartCatalogRepository catalog, PriceRepository prices, CartReadService reader) {
+        return new CartMutationService(carts, items, catalog, prices, reader);
     }
 
     @Bean

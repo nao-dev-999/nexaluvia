@@ -7,6 +7,10 @@ import com.nexaluvia.core.entity.Cart;
 import com.nexaluvia.core.exception.BusinessException;
 import com.nexaluvia.core.repository.*;
 import com.nexaluvia.core.service.cart.*;
+import com.nexaluvia.core.service.order.CheckoutPricing;
+import com.nexaluvia.core.service.order.OrderPreviewService;
+import com.nexaluvia.core.service.order.ShippingPolicy;
+import java.util.List;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.util.UUID;
@@ -144,6 +148,62 @@ class CartDatabaseTest {
         assertEquals(coupon, jdbc.queryForObject("SELECT coupon_id FROM ec.carts WHERE cart_id=?", Long.class, added.cartId()));
     }
 
+    @Test void couponApplicationAndPreviewPreserveUsagePointsAndInventory() {
+        long member = member();
+        var owner = new CartOwner(member, null);
+        assertEquals("E0004", assertThrows(BusinessException.class,
+                () -> mutate(owner, () -> writer.applyCoupon(owner, "NOT-FOUND", NOW))).code());
+        var sku = sku(5, 10);
+        var added = mutate(owner, () -> writer.add(owner, sku.code(), 2, NOW));
+        String code = code();
+        long coupon = jdbc.queryForObject("""
+                INSERT INTO ec.coupons(coupon_code,name,discount_code,discount_value,min_amount,
+                    usage_limit,used_count,start_at,end_at,is_active,created_by,updated_by)
+                VALUES (?,'test','20',10,5000,1,0,'2026-12-01','2027-02-01',true,'test','test') RETURNING coupon_id
+                """, Long.class, code);
+        int version = reader.header(owner).orElseThrow().version();
+        mutate(owner, () -> writer.applyCoupon(owner, code, NOW));
+        assertEquals(660, read(owner).couponDiscount());
+        assertEquals(code, read(owner).couponCode());
+        assertTrue(reader.header(owner).orElseThrow().version() > version);
+        assertEquals("E3001", assertThrows(BusinessException.class,
+                () -> mutate(owner, () -> writer.applyCoupon(owner, "NOT-FOUND", NOW))).code());
+        assertEquals(code, read(owner).couponCode());
+        assertEquals("E0002", assertThrows(BusinessException.class,
+                () -> mutate(new CartOwner(null, added.cartId()),
+                        () -> writer.applyCoupon(new CartOwner(null, added.cartId()), code, NOW))).code());
+
+        jdbc.update("UPDATE ec.prices SET amount=3500 WHERE sku_id=? AND price_code='20'", sku.id());
+        jdbc.update("UPDATE ec.members SET point_balance=500 WHERE member_id=?", member);
+        var preview = context.getBean(OrderPreviewService.class);
+        var result = preview.preview(owner, "1000001", 500, NOW);
+        assertEquals(7000, result.itemTotal());
+        assertEquals(700, result.couponDiscount());
+        assertEquals(5800, result.payTotal());
+        assertEquals(527, result.taxTotal());
+        assertEquals(3300, result.priceChanges().getFirst().oldAmount());
+        assertEquals(3500, result.priceChanges().getFirst().newAmount());
+        assertEquals(result.quoteHash(), preview.preview(owner, "1000001", 500, NOW).quoteHash());
+        assertEquals(0, jdbc.queryForObject("SELECT used_count FROM ec.coupons WHERE coupon_id=?", Integer.class, coupon));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ec.coupon_uses WHERE coupon_id=?", Integer.class, coupon));
+        assertEquals(0, jdbc.queryForObject("SELECT allocated_qty FROM ec.inventories WHERE sku_id=?", Integer.class, sku.id()));
+        assertEquals(500, jdbc.queryForObject("SELECT point_balance FROM ec.members WHERE member_id=?", Integer.class, member));
+        assertEquals("E3004", assertThrows(BusinessException.class,
+                () -> preview.preview(owner, "1000001", 501, NOW)).code());
+        assertEquals("E1004", assertThrows(BusinessException.class,
+                () -> preview.preview(new CartOwner(null, added.cartId()), "1000001", 0, NOW)).code());
+        jdbc.update("UPDATE ec.inventories SET stock_qty=1 WHERE sku_id=?", sku.id());
+        assertEquals("E1001", assertThrows(BusinessException.class,
+                () -> preview.preview(owner, "1000001", 0, NOW)).code());
+        jdbc.update("UPDATE ec.inventories SET stock_qty=10 WHERE sku_id=?", sku.id());
+        jdbc.update("UPDATE ec.coupons SET used_count=1 WHERE coupon_id=?", coupon);
+        assertEquals("E3003", assertThrows(BusinessException.class,
+                () -> mutate(owner, () -> writer.applyCoupon(owner, code, NOW))).code());
+        mutate(owner, () -> writer.applyCoupon(owner, null, NOW));
+        assertNull(read(owner).couponCode());
+        assertEquals(0, read(owner).couponDiscount());
+    }
+
     private CartView read(CartOwner owner) {
         return reader.display(owner, reader.snapshot(owner).orElseThrow(), NOW);
     }
@@ -202,8 +262,12 @@ class CartDatabaseTest {
             return new JpaTransactionManager(factory);
         }
         @Bean CartMutationService writer(CartRepository carts, CartItemRepository items, CartCatalogRepository catalog,
-                PriceRepository prices) {
-            return new CartMutationService(carts, items, catalog, prices);
+                PriceRepository prices, CartReadService reader) {
+            return new CartMutationService(carts, items, catalog, prices, reader);
+        }
+        @Bean OrderPreviewService preview(CartReadService reader, MemberRepository members) {
+            return new OrderPreviewService(reader, members, new CheckoutPricing(
+                    new ShippingPolicy(550, 1100, 5000, List.of("900")), 10));
         }
         @Bean CartReadService reader(CartRepository carts, CartCatalogRepository catalog,
                 ProductImageRepository images, PriceRepository prices, InventoryRepository inventories, CouponRepository coupons) {

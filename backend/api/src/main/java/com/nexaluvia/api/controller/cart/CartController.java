@@ -1,6 +1,6 @@
 package com.nexaluvia.api.controller.cart;
 
-import com.nexaluvia.api.security.SessionPrincipal;
+import com.nexaluvia.api.security.CartOwnerResolver;
 import com.nexaluvia.api.service.cart.CartApplicationService;
 import com.nexaluvia.api.validation.ValidationOrder;
 import com.nexaluvia.core.exception.BusinessException;
@@ -11,7 +11,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.Duration;
-import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -75,14 +74,15 @@ public class CartController {
         return response(200).body(CartResponse.from(result.cart()));
     }
 
+    @PostMapping("/v1/cart/coupon")
+    public ResponseEntity<CouponResponse> coupon(Authentication auth, @Valid @RequestBody CouponRequest request) {
+        var owner = CartOwnerResolver.resolve(auth, null);
+        if (owner.memberId() == null) throw new BusinessException("E0002");
+        return response(200).body(CouponResponse.from(service.applyCoupon(owner, request.couponCode()).cart()));
+    }
+
     static CartOwner owner(Authentication auth, String cookie) {
-        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof SessionPrincipal principal
-                && !principal.administrator()) return new CartOwner(principal.id(), null);
-        UUID id = null;
-        if (cookie != null && cookie.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
-            id = UUID.fromString(cookie);
-        }
-        return new CartOwner(null, id);
+        return CartOwnerResolver.resolve(auth, cookie);
     }
 
     static long itemId(String id) {
@@ -101,6 +101,9 @@ public class CartController {
         return ResponseEntity.status(status).contentType(MediaType.parseMediaType("application/json; charset=utf-8"))
                 .cacheControl(CacheControl.noStore());
     }
+
+    public record CouponRequest(
+            @Pattern(regexp = "[A-Za-z0-9-]{1,20}", message = "V0002") String couponCode) {}
 
     public record AddRequest(
             @NotNull(message = "V0001") @Pattern(regexp = "[A-Za-z0-9-]{1,20}", message = "V0002")
