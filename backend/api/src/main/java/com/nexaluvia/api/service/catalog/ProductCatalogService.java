@@ -9,12 +9,10 @@ import com.nexaluvia.core.service.catalog.ProductReadService;
 import com.nexaluvia.core.client.search.ProductSearchCriteria;
 import com.nexaluvia.core.service.catalog.ProductSearchFallbackService;
 import java.util.List;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /** OpenSearch runs outside DB transactions; current display values use the writer. */
 @Service
-@Profile("database")
 public class ProductCatalogService {
     public record SearchResult(List<ProductReadService.Summary> items, List<String> colorOptions,
             List<String> sizeOptions, long total, int page) {}

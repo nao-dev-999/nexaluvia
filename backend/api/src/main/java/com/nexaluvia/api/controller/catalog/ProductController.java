@@ -3,7 +3,6 @@ package com.nexaluvia.api.controller.catalog;
 import com.nexaluvia.api.service.catalog.ProductCatalogService;
 import com.nexaluvia.core.exception.BusinessException;
 import jakarta.validation.Valid;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("database")
 public class ProductController {
     private final ProductCatalogService service;
 

@@ -4,12 +4,10 @@ import com.nexaluvia.api.database.CustomerReadRouting;
 import com.nexaluvia.core.repository.CategoryRow;
 import com.nexaluvia.core.service.CategoryQueryService;
 import java.util.List;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /** AP0003: only the customer path may use cached data or a reader transaction. */
 @Service
-@Profile("database")
 public class CategoryReadService {
     private final CategoryQueryService query;
     private final CategoryCache cache;

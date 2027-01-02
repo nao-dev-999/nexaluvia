@@ -128,11 +128,6 @@ variable "secret_arns" {
   default = {}
 }
 
-variable "enable_api_database" {
-  type    = bool
-  default = false
-}
-
 variable "alert_emails" {
   type    = set(string)
   default = []

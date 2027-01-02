@@ -11,7 +11,6 @@ import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("database")
 class ProductSearchConfiguration {
     @Bean(destroyMethod = "close")
     @Profile("local-development")

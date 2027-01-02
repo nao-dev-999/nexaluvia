@@ -53,12 +53,10 @@ resource "aws_ecs_task_definition" "main" {
       NEXALUVIA_DATABASE_HOST   = var.endpoints.database
       NEXALUVIA_REDIS_HOST      = var.endpoints.cache
       NEXALUVIA_OPENSEARCH_HOST = var.endpoints.search
-      }, each.key == "api" && var.enable_api_database ? {
-      SPRING_PROFILES_INCLUDE = "database"
-      DB_WRITER_URL           = var.endpoints.database
-      DB_READER_URL           = try(var.endpoints.database_reader, "")
-      DB_SECRET_ID            = lookup(var.runtime_db_secret_arns, "api", "")
-      } : {}, each.key == "api" ? {
+      }, each.key == "api" ? {
+      DB_WRITER_URL                    = var.endpoints.database
+      DB_READER_URL                    = try(var.endpoints.database_reader, "")
+      DB_SECRET_ID                     = lookup(var.runtime_db_secret_arns, "api", "")
       CHECKOUT_STANDARD_FEE            = tostring(var.checkout.standard_fee)
       CHECKOUT_REMOTE_FEE              = tostring(var.checkout.remote_fee)
       CHECKOUT_FREE_THRESHOLD          = tostring(var.checkout.free_threshold)
@@ -76,8 +74,12 @@ resource "aws_ecs_task_definition" "main" {
   }], try(var.local_router_definitions[each.key], [])))
   lifecycle {
     precondition {
-      condition     = each.key != "api" || !var.enable_api_database || (contains(keys(var.runtime_db_secret_arns), "api") && try(var.endpoints.database_reader != "", false))
-      error_message = "API database requires the dedicated runtime DB secret and reader endpoint."
+      condition = each.key != "api" || (
+        try(trimspace(var.endpoints.database) != "", false) &&
+        try(trimspace(var.endpoints.database_reader) != "", false) &&
+        can(regex("^arn:aws:secretsmanager:", var.runtime_db_secret_arns["api"]))
+      )
+      error_message = "API database requires the dedicated runtime DB secret and both writer and reader endpoints."
     }
     precondition {
       condition     = !var.local_screen_maintenance_enabled || (each.key != "api" || alltrue([for key in ["SPRING_DATA_REDIS_USERNAME", "SPRING_DATA_REDIS_PASSWORD"] : contains(keys(lookup(var.secret_arns, "api", {})), key)])) && (each.key != "www" || contains(keys(lookup(var.secret_arns, "www", {})), "ADMISSION_REDIS_URL"))

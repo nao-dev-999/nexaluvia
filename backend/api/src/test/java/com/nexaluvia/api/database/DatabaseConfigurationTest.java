@@ -12,6 +12,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseConfigurationTest {
     @Test
+    void registersDatabaseConfigurationWithoutAnActiveProfile() {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().setActiveProfiles();
+            context.register(ApiDatabaseConfiguration.class);
+            // Registration must not depend on an opt-in profile, including before connecting to the DB.
+            assertTrue(context.containsBeanDefinition("apiDatabaseConfiguration"));
+        }
+    }
+
+    @Test
     void bindsDefaultYamlSettingsAndAppliesThemToBothPools() {
         try (var context = configurationContext(Map.of())) {
             var properties = Binder.get(context.getEnvironment())

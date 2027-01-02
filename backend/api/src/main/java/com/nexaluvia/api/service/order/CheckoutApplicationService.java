@@ -7,11 +7,9 @@ import com.nexaluvia.core.service.order.OrderPreviewService;
 import com.nexaluvia.core.service.order.ShippingPolicy;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("database")
 public class CheckoutApplicationService {
     private final OrderPreviewService orders;
     private final CartApplicationService carts;

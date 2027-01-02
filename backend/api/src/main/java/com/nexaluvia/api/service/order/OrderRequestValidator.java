@@ -14,11 +14,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("database")
 public class OrderRequestValidator {
     public record Request(String quoteHash, String recipientName, String postalCode, String shipAddress,
             String shipPhone, @Email(message = "V0003") String contactEmail, String shippingMethodCode, String deliveryDate,

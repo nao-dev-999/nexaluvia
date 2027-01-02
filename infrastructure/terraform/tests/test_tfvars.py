@@ -58,3 +58,13 @@ class TfvarsTest(unittest.TestCase):
         for path in (ROOT / "envs").rglob("*.tf"):
             self.assertNotIn("module.profile", path.read_text())
             self.assertNotIn("modules/profile", path.read_text())
+
+    def test_api_database_is_not_optional(self):
+        for path in (ROOT / "envs").rglob("*.tf"):
+            self.assertNotIn("enable_api_database", path.read_text(), str(path))
+        ecs = (ROOT / "modules/ecs/main.tf").read_text()
+        self.assertNotIn("enable_api_database", ecs)
+        self.assertNotIn("SPRING_PROFILES_INCLUDE", ecs)
+        for setting in ("DB_WRITER_URL", "DB_READER_URL", "DB_SECRET_ID"):
+            self.assertIn(setting, ecs)
+        self.assertNotIn('variable "enable_api_database"', (ROOT / "modules/ecs/variables.tf").read_text())

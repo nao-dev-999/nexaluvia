@@ -75,7 +75,7 @@ services:
       dockerfile: docker/local/java.Dockerfile
       target: api
     environment:
-      SPRING_PROFILES_ACTIVE: database,redis-session,local-development
+      SPRING_PROFILES_ACTIVE: redis-session,local-development
       LOCAL_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_SSL_ENABLED: "false"

@@ -46,7 +46,6 @@ class CategoryControllerTest {
         contract = new OpenApiContractAssertions();
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
-        context.getEnvironment().setActiveProfiles("database");
         ApiMessageTestSupport.configure(context);
         context.register(WebConfig.class);
         context.refresh();

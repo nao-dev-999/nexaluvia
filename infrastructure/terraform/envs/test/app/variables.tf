@@ -125,11 +125,6 @@ variable "enable_work_exec" {
   default = false
 }
 
-variable "enable_api_database" {
-  type    = bool
-  default = false
-}
-
 variable "screen_maintenance_secret_arn" {
   type    = string
   default = null
